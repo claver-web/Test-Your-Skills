@@ -1,0 +1,217 @@
+@import "tailwindcss" source("../");
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  /* Paper, ink and the OMR sheet */
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #e9edf5;
+  --border: #d5dbe8;
+  --text: #0f1b3d;
+  --muted: #566180;
+  --brand: #1e3fa8; /* ballpoint blue: actions and links */
+  --brand-soft: #e3e9f8;
+  --brand-fg: #ffffff;
+  --omr: #e8542f; /* OMR print orange: bubbles, marks and streaks only */
+  --good: #17804b;
+  --good-soft: #dcf1e5;
+  --bad: #c23b3b;
+  --bad-soft: #fbe4e4;
+  --warn: #9a6700;
+  --warn-soft: #faefcf;
+}
+
+.dark {
+  --bg: #0c1222;
+  --surface: #131b30;
+  --surface-2: #1c2640;
+  --border: #29365a;
+  --text: #e8ecf6;
+  --muted: #98a3c0;
+  --brand: #8fa8ff;
+  --brand-soft: #1f2c55;
+  --brand-fg: #0b1230;
+  --omr: #ff7a55;
+  --good: #4cc784;
+  --good-soft: #14301f;
+  --bad: #ef7676;
+  --bad-soft: #3a1d22;
+  --warn: #e3b04b;
+  --warn-soft: #382c10;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--border);
+  --color-ink: var(--text);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-fg: var(--brand-fg);
+  --color-omr: var(--omr);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-sans: var(--font-ui), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
+  --font-serif: var(--font-read), ui-serif, Georgia, "Noto Serif Devanagari", serif;
+  /* Flatter, graded corners: small on controls, a little more on large panels. */
+  --radius-md: 0.25rem;
+  --radius-lg: 0.375rem;
+  --radius-xl: 0.5rem;
+  --radius-2xl: 0.625rem;
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+  text-wrap: balance;
+}
+
+/* Reading text (questions, options, explanations, lessons) is set like a printed paper. */
+.read {
+  font-family: var(--font-serif);
+  line-height: 1.7;
+  max-width: 68ch;
+}
+
+/* The OMR bubble: an empty circle that fills with ink when chosen. */
+.bubble {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 1.5px solid var(--muted);
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: transparent;
+  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+.bubble[data-state="on"] {
+  background: var(--text);
+  border-color: var(--text);
+  color: var(--surface);
+}
+.bubble[data-state="right"] {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+}
+.bubble[data-state="wrong"] {
+  background: var(--bad);
+  border-color: var(--bad);
+  color: #fff;
+}
+.dot {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--muted);
+}
+.dot[data-on="true"] {
+  background: var(--omr);
+  border-color: var(--omr);
+}
+
+/* The one orchestrated moment: last-14-days bubbles fill in once, left to right. */
+@keyframes fill-in {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+.fill-in {
+  animation: fill-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 45ms);
+}
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+.skeleton {
+  border-radius: 0.375rem;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 37%, var(--surface-2) 63%) 0 0 / 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+:focus-visible {
+  outline: 2px solid var(--omr);
+  outline-offset: 2px;
+}
+
+.prose-chat p {
+  margin: 0.4rem 0;
+}
+.prose-chat ul,
+.prose-chat ol {
+  margin: 0.4rem 0;
+  padding-left: 1.25rem;
+}
+.prose-chat ul {
+  list-style: disc;
+}
+.prose-chat ol {
+  list-style: decimal;
+}
+.prose-chat table {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 0.85em;
+}
+.prose-chat th,
+.prose-chat td {
+  border: 1px solid var(--border);
+  padding: 0.25rem 0.5rem;
+}
+.prose-chat code {
+  background: var(--surface-2);
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.prose-chat a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+.prose-chat strong {
+  font-weight: 650;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
