@@ -8,7 +8,7 @@ import { friendlyError, hasApiKey } from "@/lib/ai";
 import { createJob, uploadTmp, view } from "@/lib/upload-jobs";
 
 export const runtime = "nodejs";
-export const maxDuration = 600;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB

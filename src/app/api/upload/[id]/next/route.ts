@@ -3,7 +3,7 @@ import { friendlyError } from "@/lib/ai";
 import { runNextPart, view } from "@/lib/upload-jobs";
 
 export const runtime = "nodejs";
-export const maxDuration = 600;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 /** Reads the next slice (about 10%) of an uploaded PDF and saves its questions. Call again until status is "done". */

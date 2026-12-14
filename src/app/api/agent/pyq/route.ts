@@ -6,7 +6,7 @@ import { runPyqAgent } from "@/lib/agent";
 import { ndjson } from "@/lib/ndjson";
 
 export const runtime = "nodejs";
-export const maxDuration = 600;
+export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
 const Body = z.object({
