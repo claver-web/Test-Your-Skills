@@ -10,6 +10,7 @@ import { verifyToken } from "./mobile-auth";
 import { runAs } from "./scope";
 import { syncCommunity } from "./community";
 import { syncShared } from "./shared";
+import { initializePersistence, flushPersistence } from "./persistence";
 
 /** The signed-in account, or null. */
 export async function currentUser(): Promise<Account | null> {
@@ -17,13 +18,13 @@ export async function currentUser(): Promise<Account | null> {
   const bearer = (await headers()).get("authorization");
   if (bearer?.startsWith("Bearer ")) {
     const id = verifyToken(bearer.slice(7).trim());
-    return id ? getAccount(id) : null;
+    return id ? await getAccount(id) : null;
   }
   if (process.env.NODE_ENV === "development" && process.env.DEV_LOGIN_EMAIL) {
     // Local testing only. The x-dev-user header picks which fake person to act as.
     const who = ((await headers()).get("x-dev-user") || "me").replace(/[^a-z0-9]/gi, "").slice(0, 20) || "me";
     const id = "dev-" + createHash("sha1").update(who).digest("hex").slice(0, 12);
-    return getAccount(id) ?? upsertAccount({ id, email: who === "me" ? process.env.DEV_LOGIN_EMAIL : `${who}@dev.local`, name: who });
+    return (await getAccount(id)) ?? upsertAccount({ id, email: who === "me" ? process.env.DEV_LOGIN_EMAIL : `${who}@dev.local`, name: who });
   }
   const session = await auth();
   const id = session?.user?.id;
@@ -34,13 +35,26 @@ export async function currentUser(): Promise<Account | null> {
 /** Wrap a route handler so it only runs for a signed-in user, with that user's data in scope. */
 export function authed<C = unknown>(handler: (req: Request, ctx: C) => Promise<Response> | Response) {
   return async (req: Request, ctx: C): Promise<Response> => {
-    const user = await currentUser();
+    let user: Account | null;
+    try {
+      user = await currentUser();
+    } catch (e) {
+      return Response.json(
+        { error: !process.env.DATABASE_URL_POOLED ? "DATABASE_URL_POOLED is required. Configure PostgreSQL before using the app." : friendlyError(e) },
+        { status: !process.env.DATABASE_URL_POOLED ? 503 : 500 },
+      );
+    }
     if (!user) return Response.json({ error: "Sign in to continue." }, { status: 401 });
     try {
-      return await runAs(user.id, () => {
+      return await runAs(user.id, async () => {
+        await initializePersistence(user.id);
         syncShared();
         syncCommunity();
-        return handler(req, ctx);
+        try {
+          return await handler(req, ctx);
+        } finally {
+          await flushPersistence(user.id);
+        }
       });
     } catch (e) {
       if (e instanceof PlanLimitError) return Response.json({ error: e.message, code: e.code }, { status: 402 });
@@ -54,10 +68,15 @@ export function scoped<P = unknown>(render: (props: P, user: Account) => ReactNo
   return async function ScopedPage(props: P) {
     const user = await currentUser();
     if (!user) redirect("/signin");
-    return runAs(user.id, () => {
+    return runAs(user.id, async () => {
+      await initializePersistence(user.id);
       syncShared();
       syncCommunity();
-      return render(props, user);
+      try {
+        return await render(props, user);
+      } finally {
+        await flushPersistence(user.id);
+      }
     });
   };
 }
@@ -66,7 +85,15 @@ export function scoped<P = unknown>(render: (props: P, user: Account) => ReactNo
 export function adminAuthed<C = unknown>(handler: (req: Request, ctx: C) => Promise<Response> | Response) {
   const run = authed(handler);
   return async (req: Request, ctx: C): Promise<Response> => {
-    const user = await currentUser();
+    let user: Account | null;
+    try {
+      user = await currentUser();
+    } catch (e) {
+      return Response.json(
+        { error: !process.env.DATABASE_URL_POOLED ? "DATABASE_URL_POOLED is required. Configure PostgreSQL before using the app." : friendlyError(e) },
+        { status: !process.env.DATABASE_URL_POOLED ? 503 : 500 },
+      );
+    }
     if (!user) return Response.json({ error: "Sign in to continue." }, { status: 401 });
     if (!isAdmin(user)) return Response.json({ error: "Only the site admin can do this." }, { status: 403 });
     return run(req, ctx);

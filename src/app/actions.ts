@@ -26,7 +26,7 @@ export async function signInWithPassword(_prev: PasswordResult, formData: FormDa
   const password = String(formData.get("password") ?? "");
   let acct;
   try {
-    acct = verifyPassword(email, password);
+    acct = await verifyPassword(email, password);
   } catch (e) {
     return { error: e instanceof AuthError ? e.message : "Sign-in did not work. Please try again." };
   }
@@ -38,7 +38,7 @@ export async function signUpWithPassword(_prev: PasswordResult, formData: FormDa
   const email = String(formData.get("email") ?? "");
   const password = String(formData.get("password") ?? "");
   try {
-    registerPassword({ name: formData.get("name"), email, password });
+    await registerPassword({ name: formData.get("name"), email, password });
   } catch (e) {
     return { error: e instanceof AuthError ? e.message : "Could not create the account. Please try again." };
   }

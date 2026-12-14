@@ -1,8 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
-import { DATA_DIR, writeFileAtomic } from "./data-dir";
 import { FREE_AI_PER_MONTH, PRICES, PRO_AI_PER_MONTH, PlanLimitError, type PriceId } from "./plans";
 import { currentUserId } from "./scope";
+import { requireDatabase } from "./data-dir";
 
 export interface Account {
   id: string;
@@ -10,7 +8,6 @@ export interface Account {
   name: string;
   image: string | null;
   createdAt: string;
-  /** Pro runs until this date (ISO). Null means Free. */
   proUntil: string | null;
   usage: { month: string; used: number };
 }
@@ -21,90 +18,78 @@ interface Order {
   amountPaise: number;
   createdAt: string;
 }
-interface Payment {
-  id: string;
-  orderId: string;
-  userId: string;
-  price: PriceId;
-  at: string;
-}
-interface Store {
-  users: Record<string, Account>;
-  orders: Record<string, Order>;
-  payments: Record<string, Payment>;
-}
-
-const FILE = path.join(DATA_DIR, "accounts.json");
-const g = globalThis as unknown as { __accounts?: Store };
-
-const load = (): Store => {
-  if (g.__accounts) return g.__accounts;
-  try {
-    g.__accounts = { users: {}, orders: {}, payments: {}, ...JSON.parse(fs.readFileSync(FILE, "utf8")) };
-  } catch {
-    g.__accounts = { users: {}, orders: {}, payments: {} };
-  }
-  return g.__accounts!;
-};
-const save = (s: Store) => {
-  writeFileAtomic(FILE, JSON.stringify(s));
-};
-
-export const safeId = (id: string) => id.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80);
-export const userFile = (id: string) => path.join(DATA_DIR, "users", `${safeId(id)}.json`);
 
 const month = () => new Date().toISOString().slice(0, 7);
+const accountCache = (globalThis as unknown as { __accountCache?: Map<string, Account> }).__accountCache ??= new Map();
 const ownerEmails = () =>
   (process.env.OWNER_EMAILS ?? "pythonji7@gmail.com")
     .split(",")
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 
-/** Create the account on first sign-in; refresh name and picture afterwards. */
-export function upsertAccount(p: { id: string; email: string; name?: string | null; image?: string | null }): Account {
-  const s = load();
-  const existing = s.users[p.id];
-  if (existing) {
-    existing.email = p.email || existing.email;
-    existing.name = p.name || existing.name;
-    existing.image = p.image ?? existing.image;
-    save(s);
-    return existing;
-  }
-  const first = Object.keys(s.users).length === 0;
-  const acct: Account = {
-    id: p.id,
-    email: p.email,
-    name: p.name || p.email.split("@")[0],
-    image: p.image ?? null,
-    createdAt: new Date().toISOString(),
-    proUntil: null,
-    usage: { month: month(), used: 0 },
+function toAccount(row: {
+  id: string; email: string; name: string; image: string | null; createdAt: Date;
+  proUntil: Date | null; usageMonth: string; usageUsed: number;
+}): Account {
+  return {
+    id: row.id,
+    email: row.email,
+    name: row.name,
+    image: row.image,
+    createdAt: row.createdAt.toISOString(),
+    proUntil: row.proUntil?.toISOString() ?? null,
+    usage: { month: row.usageMonth, used: row.usageUsed },
   };
-  s.users[p.id] = acct;
-  // Data saved before accounts existed belongs to the first person who signs in.
-  const legacy = path.join(DATA_DIR, "db.json");
-  if (first && fs.existsSync(legacy) && !fs.existsSync(userFile(p.id))) {
-    fs.mkdirSync(path.dirname(userFile(p.id)), { recursive: true });
-    fs.renameSync(legacy, userFile(p.id));
-  }
-  save(s);
-  return acct;
 }
 
-export const listAccounts = (): Account[] => Object.values(load().users);
+export async function upsertAccount(p: { id: string; email: string; name?: string | null; image?: string | null }): Promise<Account> {
+  const prisma = requireDatabase();
+  const email = p.email.trim().toLowerCase();
+  const row = await prisma.account.upsert({
+    where: { id: p.id },
+    create: {
+      id: p.id,
+      email,
+      name: p.name || email.split("@")[0],
+      image: p.image ?? null,
+      usageMonth: month(),
+    },
+    update: {
+      email: email || undefined,
+      name: p.name || undefined,
+      image: p.image ?? undefined,
+    },
+  });
+  const account = toAccount(row);
+  accountCache.set(account.id, account);
+  return account;
+}
 
-export const getAccount = (id: string): Account | null => load().users[id] ?? null;
-
-export const findAccountByEmail = (email: string): Account | null => {
-  const e = email.trim().toLowerCase();
-  return Object.values(load().users).find((u) => u.email.toLowerCase() === e) ?? null;
+export const listAccounts = async (): Promise<Account[]> => {
+  const accounts = (await requireDatabase().account.findMany({ orderBy: { createdAt: "asc" } })).map(toAccount);
+  accounts.forEach((account) => accountCache.set(account.id, account));
+  return accounts;
 };
 
-/** Owner rights need an email someone has proven they own, so password accounts (unverified email) never qualify. */
-const isOwner = (a: Account) => !a.id.startsWith("pw-") && ownerEmails().includes(a.email.toLowerCase());
+export const getAccount = async (id: string): Promise<Account | null> => {
+  const row = await requireDatabase().account.findUnique({ where: { id } });
+  if (!row) return null;
+  const account = toAccount(row);
+  accountCache.set(id, account);
+  return account;
+};
 
-/** The site owner(s) listed in OWNER_EMAILS. They can publish sample papers for every student. */
+export const findAccountByEmail = async (email: string): Promise<Account | null> => {
+  const row = await requireDatabase().account.findFirst({ where: { email: { equals: email.trim(), mode: "insensitive" } } });
+  if (!row) return null;
+  const account = toAccount(row);
+  accountCache.set(account.id, account);
+  return account;
+};
+
+export const cachedAccount = (id: string): Account | null => accountCache.get(id) ?? null;
+
+const isOwner = (a: Account) => !a.id.startsWith("pw-") && ownerEmails().includes(a.email.toLowerCase());
 export const isAdmin = (a: Account): boolean => isOwner(a);
 
 export const isPro = (a: Account): boolean =>
@@ -117,64 +102,96 @@ export function aiStatus(a: Account) {
   return { pro, limit, used, left: Math.max(0, limit - used) };
 }
 
-/** Spend one AI use for the signed-in user, or throw PlanLimitError. */
-export function consumeAi(): void {
-  const s = load();
-  const a = s.users[currentUserId()];
-  if (!a) throw new Error("Account not found. Sign in again.");
-  const st = aiStatus(a);
-  if (st.left <= 0) throw new PlanLimitError(st.pro, st.limit);
-  a.usage = { month: month(), used: st.used + 1 };
-  save(s);
+export async function consumeAi(): Promise<void> {
+  const prisma = requireDatabase();
+  const id = currentUserId();
+  const thisMonth = month();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const row = await prisma.account.findUnique({ where: { id } });
+    if (!row) throw new Error("Account not found. Sign in again.");
+    const account = toAccount(row);
+    const status = aiStatus(account);
+    if (status.left <= 0) throw new PlanLimitError(status.pro, status.limit);
+    const used = row.usageMonth === thisMonth ? row.usageUsed : 0;
+    const result = await prisma.account.updateMany({
+      where: { id, usageMonth: row.usageMonth, usageUsed: row.usageUsed },
+      data: { usageMonth: thisMonth, usageUsed: used + 1 },
+    });
+    if (result.count === 1) {
+      account.usage = { month: thisMonth, used: used + 1 };
+      accountCache.set(id, account);
+      return;
+    }
+  }
+  throw new Error("AI usage changed repeatedly. Please try again.");
 }
 
-/** True when the signed-in user still has an AI use left (does not spend it). */
-export function canUseAi(): boolean {
-  const a = load().users[currentUserId()];
-  return !!a && aiStatus(a).left > 0;
+export async function canUseAi(): Promise<boolean> {
+  const account = await getAccount(currentUserId());
+  return !!account && aiStatus(account).left > 0;
 }
 
-/* ───────────── billing ledger ───────────── */
-
-export function recordOrder(o: Omit<Order, "createdAt">): void {
-  const s = load();
-  s.orders[o.id] = { ...o, createdAt: new Date().toISOString() };
-  save(s);
-}
-export const getOrder = (id: string): Order | null => load().orders[id] ?? null;
-
-/** Grant Pro for a paid order. Safe to call twice for the same payment (verify and webhook can both arrive). */
-export function grantPro(paymentId: string, orderId: string): { granted: boolean; account: Account | null } {
-  const s = load();
-  if (s.payments[paymentId]) return { granted: false, account: s.users[s.payments[paymentId].userId] ?? null };
-  const order = s.orders[orderId];
-  if (!order) return { granted: false, account: null };
-  const acct = s.users[order.userId];
-  if (!acct) return { granted: false, account: null };
-  const start = acct.proUntil && new Date(acct.proUntil).getTime() > Date.now() ? new Date(acct.proUntil) : new Date();
-  start.setUTCDate(start.getUTCDate() + PRICES[order.price].days);
-  acct.proUntil = start.toISOString();
-  s.payments[paymentId] = { id: paymentId, orderId, userId: acct.id, price: order.price, at: new Date().toISOString() };
-  save(s);
-  return { granted: true, account: acct };
+export async function recordOrder(o: { id: string; userId: string; price: PriceId; amountPaise: number }): Promise<void> {
+  await requireDatabase().order.upsert({
+    where: { id: o.id },
+    create: o,
+    update: { userId: o.userId, price: o.price, amountPaise: o.amountPaise },
+  });
 }
 
-/** Give back the AI use when the AI call failed, so people are never charged for an error. */
-export function refundAi(): void {
-  const s = load();
-  const a = s.users[currentUserId()];
-  if (!a || a.usage.month !== month() || a.usage.used <= 0) return;
-  a.usage.used -= 1;
-  save(s);
+export const getOrder = async (id: string): Promise<Order | null> => {
+  const row = await requireDatabase().order.findUnique({ where: { id } });
+  return row ? { ...row, createdAt: row.createdAt.toISOString() } as Order : null;
+};
+
+export async function grantPro(paymentId: string, orderId: string): Promise<{ granted: boolean; account: Account | null }> {
+  const prisma = requireDatabase();
+  try {
+    return await prisma.$transaction(async (tx) => {
+      const existing = await tx.payment.findUnique({ where: { id: paymentId } });
+      if (existing) {
+        const current = await tx.account.findUnique({ where: { id: existing.userId } });
+        return { granted: false, account: current ? toAccount(current) : null };
+      }
+      const order = await tx.order.findUnique({ where: { id: orderId } });
+      if (!order) return { granted: false, account: null };
+      const acct = await tx.account.findUnique({ where: { id: order.userId } });
+      if (!acct) return { granted: false, account: null };
+      const currentEnd = acct.proUntil && acct.proUntil.getTime() > Date.now() ? acct.proUntil : new Date();
+      const newEnd = new Date(currentEnd);
+      newEnd.setUTCDate(newEnd.getUTCDate() + PRICES[order.price as PriceId].days);
+      await tx.payment.create({
+        data: { id: paymentId, orderId, userId: acct.id, price: order.price, at: new Date() },
+      });
+      const updated = await tx.account.update({ where: { id: acct.id }, data: { proUntil: newEnd } });
+      const account = toAccount(updated);
+      accountCache.set(account.id, account);
+      return { granted: true, account };
+    });
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "P2002") {
+      const payment = await prisma.payment.findUnique({ where: { id: paymentId } });
+      const account = payment ? await getAccount(payment.userId) : null;
+      return { granted: false, account };
+    }
+    throw error;
+  }
 }
 
-/** Spend one AI use around an AI call; refund it if the call throws. */
+export async function refundAi(): Promise<void> {
+  const prisma = requireDatabase();
+  const id = currentUserId();
+  const acct = await prisma.account.findUnique({ where: { id } });
+  if (!acct || acct.usageMonth !== month() || acct.usageUsed <= 0) return;
+  await prisma.account.update({ where: { id }, data: { usageUsed: { decrement: 1 } } });
+}
+
 export async function charged<T>(fn: () => Promise<T>): Promise<T> {
-  consumeAi();
+  await consumeAi();
   try {
     return await fn();
   } catch (e) {
-    refundAi();
+    await refundAi();
     throw e;
   }
 }

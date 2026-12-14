@@ -4,6 +4,8 @@ import { friendlyError } from "@/lib/ai";
 import { consumeAi, refundAi } from "@/lib/accounts";
 import { runChat } from "@/lib/chat";
 import { ndjson } from "@/lib/ndjson";
+import { currentUserId } from "@/lib/scope";
+import { flushPersistence } from "@/lib/persistence";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -27,16 +29,16 @@ async function POSTHandler(req: Request) {
   const first = msgs.findIndex((m) => m.role === "user");
   if (first < 0) return Response.json({ error: "Invalid request" }, { status: 400 });
 
-  consumeAi(); // one AI use per message; a limit error becomes a 402 before anything streams
+  await consumeAi(); // one AI use per message; a limit error becomes a 402 before anything streams
   return ndjson(async (send) => {
     try {
       await runChat(msgs.slice(first), parsed.data.context, (e) => send(e));
       send({ t: "done" });
     } catch (e) {
-      refundAi();
+      await refundAi();
       send({ t: "error", v: friendlyError(e) });
     }
-  });
+  }, () => flushPersistence(currentUserId()));
 }
 
 export const POST = authed(POSTHandler);

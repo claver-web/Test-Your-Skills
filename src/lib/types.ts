@@ -56,6 +56,8 @@ export interface PdfDocument {
   questionCount: number;
   method: "text" | "vision" | "heuristic" | "sheet";
   uploadedAt: string;
+  /** Private Vercel Blob pathname for the source PDF, when this document came from an upload. */
+  blobPath?: string;
   /** Set on sample papers that the admin published for every student. */
   sharedId?: string;
   sharedVersion?: string;

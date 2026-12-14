@@ -1,5 +1,6 @@
 "use client";
 
+import { upload } from "@vercel/blob/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -42,7 +43,7 @@ const TEMPLATE = [
 
 const field = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand";
 
-export function UploadForm({ hasKey, pending = [] }: { hasKey: boolean; pending?: JobInfo[] }) {
+export function UploadForm({ hasKey, pending = [], userId }: { hasKey: boolean; pending?: JobInfo[]; userId: string }) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [drag, setDrag] = useState(false);
@@ -132,12 +133,27 @@ export function UploadForm({ hasKey, pending = [] }: { hasKey: boolean; pending?
     if (isSheet(file.name)) return void submitSheet(file);
     run(async () => {
       setStage("Sending your PDF");
-      const q = new URLSearchParams();
-      if (exam) q.set("exam", exam);
-      if (subject) q.set("subject", subject);
-      if (year) q.set("year", year);
-      // The file is sent as the raw body, so the browser streams it from disk instead of loading it into memory.
-      const res = await fetch(`/api/upload?${q}`, { method: "POST", headers: { "x-file-name": encodeURIComponent(file.name), "content-type": "application/pdf" }, body: file });
+      const name = file.name.replace(/[\\/]/g, "_").slice(0, 200);
+      const pathname = `${userId}/${crypto.randomUUID()}-${name}`;
+      const blob = await upload(pathname, file, {
+        access: "private",
+        contentType: "application/pdf",
+        multipart: true,
+        handleUploadUrl: "/api/upload",
+        clientPayload: JSON.stringify({
+          name,
+          exam: exam || undefined,
+          subject: subject || undefined,
+          year: year && /^\d{4}$/.test(year) ? Number(year) : undefined,
+        }),
+        onUploadProgress: ({ percentage }) => setStage(`Uploading PDF (${Math.floor(percentage)}%)`),
+      });
+      setStage("Preparing your PDF");
+      const res = await fetch("/api/upload/complete", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pathname: blob.pathname }),
+      });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(j.error || "Upload failed");
       return j.job as JobInfo;

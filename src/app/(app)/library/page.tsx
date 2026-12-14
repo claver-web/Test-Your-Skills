@@ -86,7 +86,7 @@ async function LibraryPage({ searchParams }: { searchParams: Promise<Record<stri
       {db.documents.length > 0 && !params.subject && (
         <div className="mb-6">
           <h2 className="mb-2 text-xl font-bold">Your PDFs</h2>
-          <DocList docs={db.documents} />
+          <DocList docs={db.documents.map(({ blobPath: _blobPath, ...doc }) => doc)} />
         </div>
       )}
 

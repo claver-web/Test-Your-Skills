@@ -23,7 +23,7 @@ async function POSTHandler(req: Request) {
     receipt: `pro_${Date.now()}`,
     notes: { userId, price: body.data.price },
   });
-  recordOrder({ id: order.id, userId, price: body.data.price, amountPaise });
+  await recordOrder({ id: order.id, userId, price: body.data.price, amountPaise });
   return Response.json({ orderId: order.id, amount: amountPaise, currency: "INR", keyId: razorpayKeyId(), description: `ExamPrep AI Pro, ${price.label.toLowerCase()}` });
 }
 

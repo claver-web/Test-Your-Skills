@@ -1,12 +1,10 @@
 import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
 import { z } from "zod";
 import { findAccountByEmail, getAccount, upsertAccount, type Account } from "./accounts";
-import { DATA_DIR, writeFileAtomic } from "./data-dir";
+import { requireDatabase } from "./data-dir";
 
 /**
- * Email + password accounts. Passwords are never stored: only a salted scrypt hash, in data/credentials.json,
+ * Email + password accounts. Passwords are never stored: only a salted scrypt hash in PostgreSQL,
  * kept apart from the account records. These accounts have ids starting with "pw-" so they can be told apart from
  * Google ones (Google verifies the email, we do not, so a password account never gets owner/admin rights).
  */
@@ -16,18 +14,7 @@ interface Cred {
   salt: string;
   hash: string;
 }
-const FILE = path.join(DATA_DIR, "credentials.json");
-const g = globalThis as unknown as { __creds?: Record<string, Cred>; __loginFails?: Map<string, { n: number; until: number }> };
-
-const load = (): Record<string, Cred> => {
-  if (g.__creds) return g.__creds;
-  try {
-    g.__creds = JSON.parse(fs.readFileSync(FILE, "utf8"));
-  } catch {
-    g.__creds = {};
-  }
-  return g.__creds!;
-};
+const g = globalThis as unknown as { __loginFails?: Map<string, { n: number; until: number }> };
 
 export const PASSWORD_ACCOUNT_PREFIX = "pw-";
 export const isPasswordAccount = (id: string) => id.startsWith(PASSWORD_ACCOUNT_PREFIX);
@@ -56,21 +43,29 @@ const signups: number[] = [];
 const MAX_SIGNUPS_PER_HOUR = 30;
 
 /** Create an account. Throws AuthError with a message that is safe to show. */
-export function registerPassword(input: unknown): Account {
+export async function registerPassword(input: unknown): Promise<Account> {
   const now = Date.now();
   while (signups.length && signups[0] < now - 3600_000) signups.shift();
   if (signups.length >= MAX_SIGNUPS_PER_HOUR) throw new AuthError("Too many new accounts right now. Please try again later.", 429);
   const p = registerSchema.safeParse(input);
   if (!p.success) throw new AuthError(p.error.issues[0]?.message ?? "Check the details and try again.");
   const { name, email, password } = p.data;
-  const creds = load();
-  if (creds[email] || findAccountByEmail(email)) throw new AuthError("An account with this email already exists. Sign in instead, or use Google if you signed up with it.", 409);
+  if (await requireDatabase().passwordCredential.findUnique({ where: { email } }) || await findAccountByEmail(email)) throw new AuthError("An account with this email already exists. Sign in instead, or use Google if you signed up with it.", 409);
   const salt = crypto.randomBytes(16).toString("hex");
   const userId = PASSWORD_ACCOUNT_PREFIX + crypto.randomUUID();
-  creds[email] = { userId, salt, hash: hashPw(password, salt) };
-  writeFileAtomic(FILE, JSON.stringify(creds));
-  signups.push(now);
-  return upsertAccount({ id: userId, email, name });
+  const prisma = requireDatabase();
+  try {
+    await prisma.passwordCredential.create({ data: { email, userId, salt, hash: hashPw(password, salt) } });
+    const account = await upsertAccount({ id: userId, email, name });
+    signups.push(now);
+    return account;
+  } catch (error) {
+    await prisma.passwordCredential.deleteMany({ where: { email, userId } });
+    if ((error as { code?: string })?.code === "P2002") {
+      throw new AuthError("An account with this email already exists. Sign in instead, or use Google if you signed up with it.", 409);
+    }
+    throw error;
+  }
 }
 
 // Slow down guessing: 8 wrong passwords for one email locks it for 15 minutes.
@@ -79,12 +74,12 @@ const MAX_FAILS = 8;
 const LOCK_MS = 15 * 60_000;
 
 /** The account for a correct email + password, or null. Throws AuthError (429) when locked out. */
-export function verifyPassword(emailRaw: string, password: string): Account | null {
+export async function verifyPassword(emailRaw: string, password: string): Promise<Account | null> {
   const email = normEmail(emailRaw);
   const f = fails();
   const rec = f.get(email);
   if (rec && rec.n >= MAX_FAILS && rec.until > Date.now()) throw new AuthError("Too many wrong attempts. Try again in a few minutes.", 429);
-  const c = load()[email];
+  const c = await requireDatabase().passwordCredential.findUnique({ where: { email } });
   // Hash even when the email is unknown, so timing does not reveal which emails exist.
   const salt = c?.salt ?? "0".repeat(32);
   const got = Buffer.from(hashPw(String(password).slice(0, 128), salt), "hex");

@@ -1,24 +1,17 @@
-import fs from "node:fs";
-import path from "node:path";
-import { DATA_DIR, writeFileAtomic } from "./data-dir";
+import { Prisma } from "@prisma/client";
+import { del, get, head } from "@vercel/blob";
 import { addQuestions, getDB, mutate, uid } from "./db";
 import { activeProvider } from "./ai";
-import { closePdf, extractSlice, normalizeExtracted, openPdf, pageTexts, tailAnswerKey, type Hints, type PdfSource } from "./extract";
+import { closePdf, extractSlice, normalizeExtracted, openPrivatePdf, pageTexts, tailAnswerKey, type Hints, type PdfSource } from "./extract";
 import { deleteGeminiFile, uploadPdfToGemini, type GeminiFile } from "./llm";
-import { safeId } from "./accounts";
 import { currentUserId } from "./scope";
+import { requireDatabase } from "./data-dir";
 
-/**
- * Big PDFs are read in slices of about 10% of the pages. Each slice is finished and saved before the next
- * one starts, so students can already practise the first questions and a closed tab or restart loses nothing:
- * the job file records which slice is next.
- */
 export interface Job {
   id: string;
   userId: string;
   name: string;
   hints: Hints;
-  /** Whether AI reading was paid for at the start. */
   useAi: boolean;
   pages: number;
   partSize: number;
@@ -30,21 +23,106 @@ export interface Job {
   method: "text" | "vision" | "heuristic";
   warnings: string[];
   key: string;
-  /** The PDF uploaded to Gemini for reading pages as images. Created the first time a part needs it. */
+  blobPath: string;
   geminiFile?: GeminiFile & { at: number };
   status: "running" | "done";
   createdAt: string;
 }
 
-export type JobView = Omit<Job, "userId" | "key" | "hints" | "useAi" | "createdAt">;
-
-const DIR = path.join(DATA_DIR, "uploads");
-const jobFile = (id: string) => path.join(DIR, `${safeId(id)}.json`);
-export const pdfFile = (id: string) => path.join(DIR, `${safeId(id)}.pdf`);
-export const uploadTmp = () => path.join(DIR, `${uid()}.part`);
+export type JobView = Omit<Job, "userId" | "key" | "hints" | "useAi" | "createdAt" | "blobPath" | "geminiFile">;
 
 const g = globalThis as unknown as { __uploadRunning?: Set<string> };
 const running = (g.__uploadRunning ??= new Set<string>());
+
+function assertBlobConfigured() {
+  if (!process.env.BLOB_STORE_ID && !process.env.BLOB_READ_WRITE_TOKEN) {
+    throw new Error("Connect a private Vercel Blob store and configure BLOB_STORE_ID (or BLOB_READ_WRITE_TOKEN).");
+  }
+}
+
+async function smallPdfBytes(pathname: string): Promise<Buffer | null> {
+  assertBlobConfigured();
+  const metadata = await head(pathname);
+  if (!metadata || !Number.isSafeInteger(metadata.size) || metadata.size <= 0) throw new Error("The private PDF could not be found in Blob storage.");
+  if (metadata.size > 30 * 1024 * 1024) return null;
+  const result = await get(pathname, { access: "private" });
+  if (!result || result.statusCode !== 200) throw new Error("The private PDF could not be found in Blob storage.");
+  const size = result.blob.size;
+  if (!Number.isSafeInteger(size) || size <= 0 || size > 30 * 1024 * 1024) throw new Error("The stored PDF size was invalid.");
+  const buffer = Buffer.allocUnsafe(size);
+  const reader = result.stream.getReader();
+  let offset = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (offset + value.byteLength > size) throw new Error("The stored PDF size did not match its metadata.");
+      buffer.set(value, offset);
+      offset += value.byteLength;
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  if (offset !== size) throw new Error("The stored PDF was incomplete.");
+  return buffer;
+}
+
+function fromRow(row: Awaited<ReturnType<ReturnType<typeof requireDatabase>["uploadJob"]["findUnique"]>>): Job | null {
+  if (!row) return null;
+  return {
+    id: row.id,
+    userId: row.userId,
+    name: row.name,
+    hints: row.hints as Hints,
+    useAi: row.useAi,
+    pages: row.pages,
+    partSize: row.partSize,
+    parts: row.parts,
+    nextPart: row.nextPart,
+    added: row.added,
+    found: row.found,
+    duplicates: row.duplicates,
+    method: row.method as Job["method"],
+    warnings: row.warnings as string[],
+    key: row.answerKey,
+    blobPath: row.blobPath,
+    geminiFile: row.geminiFile as unknown as (GeminiFile & { at: number }) | undefined,
+    status: row.status as Job["status"],
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+async function read(id: string): Promise<Job | null> {
+  const row = await requireDatabase().uploadJob.findUnique({ where: { id } });
+  const job = fromRow(row);
+  return job?.userId === currentUserId() ? job : null;
+}
+
+async function write(job: Job): Promise<void> {
+  await requireDatabase().uploadJob.update({
+    where: { id: job.id },
+    data: {
+      name: job.name,
+      hints: JSON.parse(JSON.stringify(job.hints)) as Prisma.InputJsonValue,
+      useAi: job.useAi,
+      pages: job.pages,
+      partSize: job.partSize,
+      parts: job.parts,
+      nextPart: job.nextPart,
+      added: job.added,
+      found: job.found,
+      duplicates: job.duplicates,
+      method: job.method,
+      warnings: job.warnings,
+      answerKey: job.key,
+      geminiFile: job.geminiFile
+        ? (JSON.parse(JSON.stringify(job.geminiFile)) as Prisma.InputJsonValue)
+        : Prisma.DbNull,
+      blobPath: job.blobPath,
+      status: job.status,
+    },
+  });
+}
 
 export const view = (j: Job): JobView => ({
   id: j.id,
@@ -61,100 +139,106 @@ export const view = (j: Job): JobView => ({
   status: j.status,
 });
 
-function read(id: string): Job | null {
-  try {
-    const j = JSON.parse(fs.readFileSync(jobFile(id), "utf8")) as Job;
-    return j.userId === currentUserId() ? j : null;
-  } catch {
-    return null;
-  }
-}
-const write = (j: Job) => writeFileAtomic(jobFile(j.id), JSON.stringify(j));
-
-/** The PDF's entry in the person's list. When it is deleted, the job must stop instead of saving orphan questions. */
 const hasDoc = (id: string) => getDB().documents.some((d) => d.id === id);
 const GONE = "This PDF was deleted, so reading stopped.";
 
 export const getJob = (id: string) => read(id);
 
-/** Uploads this person started but did not finish. */
-export function pendingJobs(): JobView[] {
-  let files: string[] = [];
-  try {
-    files = fs.readdirSync(DIR).filter((f) => f.endsWith(".json"));
-  } catch {
-    return [];
-  }
-  const out: Job[] = [];
-  for (const f of files) {
-    const j = read(f.slice(0, -5));
-    if (j && j.status === "running" && fs.existsSync(pdfFile(j.id)) && hasDoc(j.id)) out.push(j);
-  }
-  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).map(view);
+export async function pendingJobs(): Promise<JobView[]> {
+  const rows = await requireDatabase().uploadJob.findMany({
+    where: { userId: currentUserId(), status: "running" },
+    orderBy: { createdAt: "asc" },
+  });
+  return rows
+    .map((row) => fromRow(row)!)
+    .filter((job) => hasDoc(job.id))
+    .map(view);
 }
 
-/** Take a finished upload (already on disk at `tmp`), count its pages and set up the slices. */
-export async function createJob(tmp: string, name: string, hints: Hints, useAi: boolean): Promise<Job> {
+/** Register an uploaded private Blob and count its pages without writing it to a local filesystem. */
+export async function createJob(blobPath: string, name: string, hints: Hints, useAi: boolean): Promise<Job> {
   const id = uid();
-  fs.renameSync(tmp, pdfFile(id));
   try {
-    const buf = fs.readFileSync(pdfFile(id));
-    const pdf = await openPdf(buf);
-    const pages = pdf.numPages;
-    if (!pages) throw new Error("This PDF has no pages.");
-    const partSize = pages <= 40 ? pages : Math.ceil(pages / 10);
-    const parts = Math.ceil(pages / partSize);
-    const key = tailAnswerKey(await pageTexts(pdf, Math.max(1, pages - partSize + 1), pages));
-    await closePdf(pdf);
-    const job: Job = { id, userId: currentUserId(), name, hints, useAi, pages, partSize, parts, nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings: [], key, status: "running", createdAt: new Date().toISOString() };
-    mutate((db) => {
-      db.documents.push({ id, name, pages, questionCount: 0, method: "text", uploadedAt: job.createdAt });
+    const { pdf } = await openPrivatePdf(blobPath, name);
+    let pages: number;
+    let partSize: number;
+    let parts: number;
+    let key: string;
+    try {
+      pages = pdf.numPages;
+      if (!pages) throw new Error("This PDF has no pages.");
+      partSize = pages <= 40 ? pages : Math.ceil(pages / 10);
+      parts = Math.ceil(pages / partSize);
+      key = tailAnswerKey(await pageTexts(pdf, Math.max(1, pages - partSize + 1), pages));
+    } finally {
+      await closePdf(pdf);
+    }
+    const job: Job = {
+      id, userId: currentUserId(), name, hints, useAi, pages, partSize, parts,
+      nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings: [],
+      key, blobPath, status: "running", createdAt: new Date().toISOString(),
+    };
+    await requireDatabase().uploadJob.create({
+      data: {
+        id, userId: job.userId, name, hints: JSON.parse(JSON.stringify(hints)), useAi, pages, partSize, parts,
+        nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings: [],
+        answerKey: key, blobPath, status: "running",
+      },
     });
-    write(job);
+    mutate((db) => {
+      db.documents.push({ id, name, pages, questionCount: 0, method: "text", uploadedAt: job.createdAt, blobPath });
+    });
     return job;
   } catch (e) {
-    fs.rmSync(pdfFile(id), { force: true });
+    await del(blobPath).catch(() => undefined);
     throw e;
   }
 }
 
-/** Read the next slice, save its questions, and move on. Safe to call again after a failure: it retries the same slice. */
+/** Read the next slice, save its questions, and move on. Safe to retry the same slice after a failure. */
 export async function runNextPart(id: string): Promise<Job> {
-  const job = read(id);
+  const job = await read(id);
   if (!job) throw new Error("This upload was not found. Please add the PDF again.");
-  if (job.status === "done") return job;
+  if (job.status === "done") {
+    await cleanupSource(job);
+    return job;
+  }
   if (!hasDoc(id)) {
-    cancelJob(id);
+    await cancelJob(id);
     throw new Error(GONE);
   }
   if (running.has(id)) throw new Error("This PDF is already being read.");
   running.add(id);
   try {
-    const buf = fs.readFileSync(pdfFile(id));
     const from = job.nextPart * job.partSize + 1;
     const to = Math.min(job.pages, from + job.partSize - 1);
-    const textFrom = Math.max(1, from - 1); // one page of overlap so a question cut by the slice edge is still read
-    const pdf = await openPdf(buf);
-    const pages = await pageTexts(pdf, textFrom, to);
-    await closePdf(pdf);
+    const textFrom = Math.max(1, from - 1);
+    const { pdf } = await openPrivatePdf(job.blobPath, job.name);
+    let pages: string[];
+    try {
+      pages = await pageTexts(pdf, textFrom, to);
+    } finally {
+      await closePdf(pdf);
+    }
 
-    // Pages whose questions are pictures are read visually. Gemini gets the file once; the link is reused by later parts.
     const visionSource = async (): Promise<PdfSource | null> => {
       if (activeProvider() === "gemini") {
-        const stale = !job.geminiFile || Date.now() - job.geminiFile.at > 40 * 3600_000; // Gemini keeps files for 48 hours
+        const stale = !job.geminiFile || Date.now() - job.geminiFile.at > 40 * 3600_000;
         if (stale) {
-          job.geminiFile = { ...(await uploadPdfToGemini(pdfFile(id), job.name)), at: Date.now() };
-          write(job);
+          const bytes = await smallPdfBytes(job.blobPath);
+          if (!bytes) return null;
+          job.geminiFile = { ...(await uploadPdfToGemini(bytes, job.name)), at: Date.now() };
+          await write(job);
         }
         return { uri: job.geminiFile!.uri };
       }
-      return buf.length <= 30 * 1024 * 1024 ? { b64: buf.toString("base64") } : null;
+      const bytes = await smallPdfBytes(job.blobPath);
+      return bytes ? { b64: bytes.toString("base64") } : null;
     };
     const slice = await extractSlice({ pages, firstPage: textFrom, hints: job.hints, useAi: job.useAi, key: job.key, visionSource });
     const questions = normalizeExtracted(slice.raw, job.hints, { source: "pdf", docId: job.id, sourceName: job.name, sourceUrl: null });
-    // Reading a part takes minutes. If the person deleted the PDF meanwhile, drop this part.
     if (!hasDoc(id)) {
-      cancelJob(id);
+      await cancelJob(id);
       throw new Error(GONE);
     }
     const { added, duplicates } = addQuestions(questions);
@@ -173,23 +257,41 @@ export async function runNextPart(id: string): Promise<Job> {
         d.method = job.method;
       }
     });
-    write(job);
-    if (job.status === "done") {
-      fs.rmSync(pdfFile(id), { force: true });
-      if (job.geminiFile) await deleteGeminiFile(job.geminiFile.name);
-    }
+    await write(job);
+    if (job.status === "done") await cleanupSource(job);
     return job;
   } finally {
     running.delete(id);
   }
 }
 
-/** Stop reading. Questions already saved stay. */
-export function cancelJob(id: string): boolean {
-  const job = read(id);
+async function cleanupSource(job: Job): Promise<void> {
+  if (job.blobPath) {
+    await del(job.blobPath);
+    job.blobPath = "";
+    await write(job);
+  }
+  mutate((db) => {
+    const document = db.documents.find((d) => d.id === job.id);
+    if (document) delete document.blobPath;
+  });
+  if (job.geminiFile) {
+    await deleteGeminiFile(job.geminiFile.name);
+    job.geminiFile = undefined;
+    await write(job);
+  }
+}
+
+/** Stop reading and remove the private source PDF. Questions already saved stay. */
+export async function cancelJob(id: string): Promise<boolean> {
+  const job = await read(id);
   if (!job) return false;
-  fs.rmSync(pdfFile(id), { force: true });
-  fs.rmSync(jobFile(id), { force: true });
+  if (job.blobPath) await del(job.blobPath);
+  await requireDatabase().uploadJob.delete({ where: { id } });
+  mutate((db) => {
+    const document = db.documents.find((d) => d.id === id);
+    if (document) delete document.blobPath;
+  });
   if (job.geminiFile) void deleteGeminiFile(job.geminiFile.name);
   return true;
 }

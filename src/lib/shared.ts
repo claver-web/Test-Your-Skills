@@ -1,13 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
-import { DATA_DIR, writeFileAtomic } from "./data-dir";
 import { catalogQuestions, COMMUNITY_DOC_ID } from "./community";
 import { getDB, mutate, uid } from "./db";
 import { currentUserId } from "./scope";
+import { getAppState, setAppState } from "./persistence";
 import type { PdfDocument, Question } from "./types";
 
 /**
- * Sample papers the admin publishes for every student. They live in data/shared.json. When a student's
+ * Sample papers the admin publishes for every student. They live in PostgreSQL. When a student's
  * account is next used, the papers are copied into their own question bank (see syncShared), so practice,
  * tests, progress and bookmarks all work on them like on any other PDF.
  */
@@ -23,30 +21,12 @@ export interface Paper {
   questions: Question[];
 }
 
-const FILE = path.join(DATA_DIR, "shared.json");
-const g = globalThis as unknown as { __shared?: { mtime: number; papers: Paper[] } };
-
 function readAll(): Paper[] {
-  let mtime = 0;
-  try {
-    mtime = fs.statSync(FILE).mtimeMs;
-  } catch {
-    return [];
-  }
-  if (g.__shared && g.__shared.mtime === mtime) return g.__shared.papers;
-  let papers: Paper[] = [];
-  try {
-    papers = (JSON.parse(fs.readFileSync(FILE, "utf8")).papers ?? []) as Paper[];
-  } catch {
-    papers = [];
-  }
-  g.__shared = { mtime, papers };
-  return papers;
+  return getAppState<Paper[]>("shared", []);
 }
 
 function writeAll(papers: Paper[]) {
-  writeFileAtomic(FILE, JSON.stringify({ papers }));
-  g.__shared = undefined;
+  setAppState("shared", papers);
 }
 
 export const listPapers = (): Paper[] => readAll();

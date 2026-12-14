@@ -1,64 +1,76 @@
-import fs from "node:fs";
-import path from "node:path";
-import { Readable, Transform } from "node:stream";
-import { pipeline } from "node:stream/promises";
-import { authed } from "@/lib/user";
-import { canUseAi, consumeAi, refundAi } from "@/lib/accounts";
-import { friendlyError, hasApiKey } from "@/lib/ai";
-import { createJob, uploadTmp, view } from "@/lib/upload-jobs";
+import { handleUpload, type HandleUploadBody } from "@vercel/blob/client";
+import { z } from "zod";
+import { currentUser } from "@/lib/user";
+import { runAs } from "@/lib/scope";
+import { initializePersistence, flushPersistence } from "@/lib/persistence";
+import { requireDatabase } from "@/lib/data-dir";
 
 export const runtime = "nodejs";
-export const maxDuration = 300;
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 1024 * 1024 * 1024; // 1 GB
+const MAX_BYTES = 1024 * 1024 * 1024;
+const clientData = z.object({
+  name: z.string().min(1).max(200).regex(/\.pdf$/i, "Only PDF files are supported."),
+  exam: z.string().max(80).optional(),
+  subject: z.string().max(100).optional(),
+  year: z.number().int().min(1980).max(2100).optional(),
+});
 
-/**
- * The PDF arrives as the raw request body and is streamed to disk, so even a very large file never sits in memory.
- * This only saves the file and counts its pages. Reading the questions happens slice by slice in /api/upload/[id]/next.
- */
-async function POSTHandler(req: Request) {
-  const url = new URL(req.url);
-  const name = decodeURIComponent(req.headers.get("x-file-name") || "upload.pdf").replace(/[\\/]/g, "_").slice(0, 200);
-  if (!/\.pdf$/i.test(name)) return Response.json({ error: "Only PDF files are supported" }, { status: 400 });
-  if (!req.body) return Response.json({ error: "No file provided" }, { status: 400 });
-  if (Number(req.headers.get("content-length") || 0) > MAX_BYTES) return Response.json({ error: "PDF is larger than 1 GB" }, { status: 413 });
+export async function POST(request: Request) {
+  if (!process.env.DATABASE_URL_POOLED) {
+    return Response.json({ error: "DATABASE_URL_POOLED is required. Configure PostgreSQL before using the app." }, { status: 503 });
+  }
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    return Response.json({ error: "Private PDF uploads are not configured. Set BLOB_READ_WRITE_TOKEN for the connected private Blob store." }, { status: 503 });
+  }
+  const body = await request.json().catch(() => null) as HandleUploadBody | null;
+  if (!body) return Response.json({ error: "Invalid Blob upload request." }, { status: 400 });
 
-  const yearRaw = url.searchParams.get("year")?.trim();
-  const hints = {
-    exam: url.searchParams.get("exam")?.trim() || undefined,
-    subject: url.searchParams.get("subject")?.trim() || undefined,
-    year: yearRaw && /^\d{4}$/.test(yearRaw) ? Number(yearRaw) : undefined,
-  };
-
-  const tmp = uploadTmp();
-  fs.mkdirSync(path.dirname(tmp), { recursive: true });
-  let size = 0;
-  const limit = new Transform({
-    transform(chunk, _enc, cb) {
-      size += chunk.length;
-      cb(size > MAX_BYTES ? new Error("PDF is larger than 1 GB") : null, chunk);
-    },
-  });
-  try {
-    await pipeline(Readable.fromWeb(req.body as Parameters<typeof Readable.fromWeb>[0]), limit, fs.createWriteStream(tmp));
-    if (!size) throw new Error("The file was empty.");
-  } catch (e) {
-    fs.rmSync(tmp, { force: true });
-    return Response.json({ error: friendlyError(e) }, { status: 400 });
+  const user = body.type === "blob.generate-client-token" ? await currentUser() : null;
+  if (body.type === "blob.generate-client-token" && !user) {
+    return Response.json({ error: "Sign in to upload a PDF." }, { status: 401 });
   }
 
-  // Reading with AI costs one AI use for the whole PDF. Without any left, the basic parser still works.
-  const useAi = hasApiKey() && canUseAi();
-  if (useAi) consumeAi();
   try {
-    const job = await createJob(tmp, name, hints, useAi);
-    return Response.json({ job: view(job) });
-  } catch (e) {
-    if (useAi) refundAi();
-    fs.rmSync(tmp, { force: true });
-    return Response.json({ error: "Could not open this PDF. It may be damaged or password protected." + (e instanceof Error && e.message ? ` (${e.message})` : "") }, { status: 400 });
+    const result = await runAs(user?.id ?? "blob-callback", async () => {
+      if (user) await initializePersistence(user.id);
+      try {
+        return await handleUpload({
+          request,
+          body,
+          onBeforeGenerateToken: async (pathname, payload) => {
+            if (!user) throw new Error("Sign in to upload a PDF.");
+            const parsed = clientData.safeParse(payload ? JSON.parse(payload) : null);
+            if (!parsed.success || !pathname.startsWith(`${user.id}/`) || !pathname.toLowerCase().endsWith(".pdf")) {
+              throw new Error("Invalid PDF upload metadata.");
+            }
+            await requireDatabase().blobUpload.create({
+              data: {
+                pathname,
+                userId: user.id,
+                name: parsed.data.name,
+                hints: JSON.parse(JSON.stringify({
+                  exam: parsed.data.exam,
+                  subject: parsed.data.subject,
+                  year: parsed.data.year,
+                })),
+              },
+            });
+            return {
+              allowedContentTypes: ["application/pdf"],
+              maximumSizeInBytes: MAX_BYTES,
+              addRandomSuffix: false,
+              allowOverwrite: false,
+              tokenPayload: JSON.stringify({ userId: user.id }),
+            };
+          },
+        });
+      } finally {
+        if (user) await flushPersistence(user.id);
+      }
+    });
+    return Response.json(result);
+  } catch (error) {
+    return Response.json({ error: error instanceof Error ? error.message : "Could not authorize this upload." }, { status: 400 });
   }
 }
-
-export const POST = authed(POSTHandler);

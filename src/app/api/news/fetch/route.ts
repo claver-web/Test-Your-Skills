@@ -4,6 +4,8 @@ import { consumeAi, refundAi } from "@/lib/accounts";
 import { friendlyError, hasApiKey } from "@/lib/ai";
 import { fetchNews, freshFetch } from "@/lib/news";
 import { ndjson } from "@/lib/ndjson";
+import { currentUserId } from "@/lib/scope";
+import { flushPersistence } from "@/lib/persistence";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -25,16 +27,16 @@ async function POSTHandler(req: Request) {
   const last = freshFetch(scope, period);
   if (last) return ndjson(async (send) => send({ type: "done", fresh: true, at: last, stories: 0, questions: 0 }));
 
-  consumeAi();
+  await consumeAi();
   return ndjson(async (send) => {
     try {
       const out = await fetchNews(scope, period, (message) => send({ type: "status", message }));
       send({ type: "done", fresh: false, ...out });
     } catch (e) {
-      refundAi();
+      await refundAi();
       send({ type: "error", message: friendlyError(e) });
     }
-  });
+  }, () => flushPersistence(currentUserId()));
 }
 
 export const POST = authed(POSTHandler);

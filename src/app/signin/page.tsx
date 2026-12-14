@@ -16,7 +16,7 @@ const ERRORS: Record<string, string> = {
 export default async function SignIn({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next = "/", error } = await searchParams;
   const id = (await auth())?.user?.id;
-  if (id && getAccount(id)) redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
+  if (id && await getAccount(id)) redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 
   return (
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">

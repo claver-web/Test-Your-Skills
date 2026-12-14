@@ -31,7 +31,7 @@ async function POSTHandler(req: Request, ctx: { params: Promise<{ id: string }> 
     .map((q, i) => `${i + 1}. [${q.subject} / ${q.topic} / ${q.difficulty}${q.exam ? ` / ${q.exam}` : ""}] ${q.text}\n   ${q.options.map((o, j) => `(${"abcdef"[j]}) ${o}`).join("  ")}`)
     .join("\n");
 
-  consumeAi();
+  await consumeAi();
   try {
     const res = await generateStructured({
       system: SYSTEM,
@@ -40,7 +40,7 @@ async function POSTHandler(req: Request, ctx: { params: Promise<{ id: string }> 
       maxTokens: 16000,
     });
     if (!res.data) {
-      refundAi();
+      await refundAi();
       return Response.json({ error: res.status === "refused" ? "The AI declined this request." : "The AI did not return usable questions. Please try again." }, { status: 502 });
     }
     const hint = samples[0];
@@ -52,7 +52,7 @@ async function POSTHandler(req: Request, ctx: { params: Promise<{ id: string }> 
     const { added, duplicates } = addQuestions(items);
     return Response.json({ added: added.length, duplicates, visible: getDB().settings.agentQuestions });
   } catch (e) {
-    refundAi();
+    await refundAi();
     return Response.json({ error: friendlyError(e) }, { status: 502 });
   }
 }

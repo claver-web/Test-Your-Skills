@@ -6,7 +6,7 @@ A Next.js app for UPSC / SSC / Railway / Banking MCQ practice. **Every question 
 
 ```bash
 npm install
-cp .env.example .env.local      # then add GEMINI_API_KEY=... (or ANTHROPIC_API_KEY=...)
+cp .env.example .env.local      # set DATABASE_URL, Blob credentials and optional AI keys
 npm run dev                     # http://localhost:3000  (restart after changing .env.local)
 ```
 
@@ -33,7 +33,9 @@ Without an API key the app still runs: PDFs are parsed with a basic pattern pars
 
 ```
 src/app/api/*          route handlers (upload, questions, sessions, stats, chat, agent)
-src/lib/db.ts          JSON-file store (data/db.json), atomic writes, filtering, facets
+src/lib/db.ts          per-account application state (PostgreSQL JSONB), filtering, facets
+src/lib/accounts.ts    PostgreSQL accounts, password credentials, billing ledger and AI usage
+src/lib/upload-jobs.ts PostgreSQL upload-job state and private Vercel Blob PDF range reads
 src/lib/extract.ts     PDF → MCQs (unpdf text, chunking, answer-key detection, vision fallback)
 src/lib/heuristic.ts   no-API-key parser
 src/lib/agent.ts       web PYQ agent (server-side web search tool, pause_turn loop)
@@ -43,14 +45,23 @@ src/lib/stats.ts       analytics
 ```
 
 - Model: `claude-opus-5-5` by default; set `ANTHROPIC_MODEL` (e.g. `claude-sonnet-5-5`, `claude-haiku-5-5`) to trade quality for cost on bulk extraction.
-- Storage is a single local JSON file (`./data/db.json`, override with `DATA_DIR`). It is single-user and single-process by design; move `db.ts` to SQLite/Postgres before multi-user hosting. There is no login.
+- PostgreSQL stores account records, password hashes, billing, upload jobs, shared/community catalogs, and each account's question/session/learning state. PDF bytes go directly from the browser to a **private** Vercel Blob store; they are not sent through an upload API request or exposed by a public URL. PDF parsing requests byte ranges from private Blob storage instead of buffering the complete upload in a Vercel function.
 - Streaming endpoints (upload, agent, chat) send newline-delimited JSON so the UI can show live progress.
+
+### Production persistence setup (Vercel)
+
+1. Provision PostgreSQL and set both `DATABASE_URL` (the provider's direct connection) and `DATABASE_URL_POOLED` (the pooled/runtime connection) in the Vercel project for Production, Preview and Development. Before the first deployment, run `npx prisma migrate deploy` from an environment with network access to the database. Prisma uses `DATABASE_URL` for the migration and `DATABASE_URL_POOLED` for runtime. Do not use `prisma db push`.
+2. Create and connect a **private** Vercel Blob store to this Vercel project. Ensure a read-write token is generated and available as `BLOB_READ_WRITE_TOKEN`; Vercel's connected-store setup also supplies `BLOB_STORE_ID` and OIDC credentials for server-side private reads/deletes. The private store is required: PDFs must not be made public.
+3. Keep `AUTH_SECRET`, Google OAuth values, AI keys, and billing keys in Vercel's encrypted Environment Variables. Never use a browser-visible `NEXT_PUBLIC_` prefix for database or Blob credentials.
+
+For local development, set `DATABASE_URL`, `DATABASE_URL_POOLED`, `BLOB_STORE_ID`, and `BLOB_READ_WRITE_TOKEN` in `.env.local` (a connected development Blob store can be pulled with `vercel env pull`). `npm run build` and `postinstall` generate the Prisma client; schema changes are applied separately with Prisma migrations. Missing PostgreSQL or Blob configuration is reported instead of falling back to local disk. Existing files under `data/` are not used as a runtime database and are not automatically imported.
 
 ## Things to know
 
 - **Verify web-sourced and AI-solved answers.** They are labelled in the UI. The agent is instructed to skip anything it did not see with an answer on a page, but it can still misread a page.
 - Questions that depend on a figure or image are skipped during extraction (text only).
-- Scanned PDFs resend the file for each 8-page range (prompt caching reduces the cost). Large scanned books can be expensive; split them if needed.
+- Scanned PDFs are read visually in short ranges and can be expensive; split large scanned books into smaller files.
+- Text extraction uses private Blob byte ranges even for large PDFs; scanned PDFs that need visual AI must be split into files under 30 MB.
 - Hindi PDFs work, but results depend on PDF text quality.
 
 ## Agent questions (on/off)
@@ -64,7 +75,7 @@ Agent questions are always saved, but stay hidden everywhere (library, practice,
 ## Accounts, plans and payments
 
 - **Sign-in:** Google, through Auth.js. Put `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_SECRET` and `AUTH_URL` in `.env.local`. The Google redirect URI is `<AUTH_URL>/api/auth/callback/google`.
-- **Shared MCQs:** uploads from admins and students join the common bank in `data/community.json`. Practice sessions, scores and bookmarks stay in each account’s own file in `data/users/`. Accounts and billing are in `data/accounts.json`. Data saved before accounts existed moves to the first person who signs in.
+- **Shared MCQs:** uploads from admins and students join a PostgreSQL-backed common bank. Practice sessions, scores and bookmarks are persisted per account in PostgreSQL. Password credentials store only salted scrypt hashes.
 - **Plans:** Free has everything except AI, plus `FREE_AI_CREDITS` (default 5) AI uses a month. Pro has `PRO_AI_CREDITS` (default 1500). One AI use is one PDF read, lesson, chat message, web search or question set. Failed AI calls are refunded. With no uses left, PDF upload falls back to the basic parser.
 - **Owner:** put your email in `OWNER_EMAILS` to always have Pro.
 - **Razorpay:** set `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET`. Add a webhook to `<AUTH_URL>/api/billing/webhook` for `payment.captured` and `order.paid`. Prices come from `PRO_PRICE_MONTHLY_INR` and `PRO_PRICE_YEARLY_INR`. Payments are one-time (30 or 365 days) and stack if renewed early.

@@ -5,7 +5,8 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
+  url      = env("DATABASE_URL_POOLED")
+  directUrl = env("DATABASE_URL")
 }
 
 model Account {
@@ -53,6 +54,7 @@ model Payment {
 model UserQuizState {
   userId    String   @id
   data      Json
+  revision  Int      @default(0)
   updatedAt DateTime @updatedAt
   account   Account  @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -74,7 +76,7 @@ model UploadJob {
   warnings   Json
   answerKey  String   @default("")
   geminiFile Json?
-  pdfData    Bytes?
+  blobPath   String
   status     String   @default("running")
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
@@ -83,10 +85,26 @@ model UploadJob {
   @@index([userId, status])
 }
 
-/// Preserves any pre-Prisma `examprep_state` table for seamless migration without schema-push conflicts.
-model LegacyState {
-  key   String @id
-  value Json
+model BlobUpload {
+  pathname  String   @id
+  userId    String
+  name      String
+  hints     Json
+  createdAt DateTime @default(now())
 
-  @@map("examprep_state")
+  @@index([userId])
+}
+
+model PasswordCredential {
+  email  String @id
+  userId String @unique
+  salt   String
+  hash   String
+}
+
+model AppState {
+  key      String   @id
+  value    Json
+  revision Int      @default(0)
+  updatedAt DateTime @updatedAt
 }

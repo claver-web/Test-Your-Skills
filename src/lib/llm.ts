@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
+import type { Buffer } from "node:buffer";
 import { activeProvider, geminiKey, getClient, MODEL, NoApiKeyError } from "./ai";
 
 /* ───────────────────────── Gemini client + model discovery ───────────────────────── */
@@ -283,10 +284,13 @@ export interface GeminiFile {
   uri: string;
 }
 
-/** Upload a PDF from disk so Gemini can read its pages as images, however big it is (up to 2 GB). Waits until it is ready. */
-export async function uploadPdfToGemini(filePath: string, displayName: string): Promise<GeminiFile> {
+/** Upload PDF bytes so Gemini can read its pages as images. Waits until the file is ready. */
+export async function uploadPdfToGemini(pdf: Buffer, displayName: string): Promise<GeminiFile> {
   const ai = gemini();
-  let f = await ai.files.upload({ file: filePath, config: { mimeType: "application/pdf", displayName: displayName.slice(0, 100) } });
+  let f = await ai.files.upload({
+    file: new Blob([new Uint8Array(pdf)], { type: "application/pdf" }),
+    config: { mimeType: "application/pdf", displayName: displayName.slice(0, 100) },
+  });
   for (let i = 0; i < 90 && f.state === "PROCESSING" && f.name; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     f = await ai.files.get({ name: f.name });

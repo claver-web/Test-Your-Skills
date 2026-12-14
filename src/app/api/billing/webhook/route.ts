@@ -25,6 +25,8 @@ export async function POST(req: Request) {
     return Response.json({ error: "Bad body" }, { status: 400 });
   }
   const pay = event.payload?.payment?.entity;
-  if ((event.event === "payment.captured" || event.event === "order.paid") && pay?.id && pay.order_id) grantPro(pay.id, pay.order_id);
+  if ((event.event === "payment.captured" || event.event === "order.paid") && pay?.id && pay.order_id) {
+    await grantPro(pay.id, pay.order_id);
+  }
   return Response.json({ ok: true });
 }

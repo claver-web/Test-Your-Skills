@@ -1,11 +1,7 @@
-import fs from "node:fs";
-import path from "node:path";
 import crypto from "node:crypto";
-import { userFile } from "./accounts";
 import { contribute, isShareable, ownerLabel } from "./community";
-import { writeFileAtomic } from "./data-dir";
 import { emptyLearn } from "./learn-types";
-import { currentUserId } from "./scope";
+import { currentUserDB, currentUserId, markCurrentUserDBDirty, setCurrentUserDB } from "./scope";
 import type { DB, Question, QuestionFilters } from "./types";
 
 const empty = (): DB => ({
@@ -22,27 +18,11 @@ const empty = (): DB => ({
   newsFetched: {},
 });
 
-/** One database file per signed-in user: data/users/<id>.json */
-const g = globalThis as unknown as { __dbs?: Map<string, DB> };
-
+/** Per-request PostgreSQL JSONB state for the signed-in user. */
 function load(): DB {
-  const uid = currentUserId();
-  const cache = (g.__dbs ??= new Map());
-  const hit = cache.get(uid);
-  if (hit) return hit;
-  let db: DB;
-  try {
-    const parsed = JSON.parse(fs.readFileSync(userFile(uid), "utf8"));
-    db = { ...empty(), ...parsed, learn: { ...emptyLearn(), ...(parsed.learn ?? {}) }, settings: { ...empty().settings, ...(parsed.settings ?? {}) } };
-  } catch {
-    db = empty();
-  }
-  cache.set(uid, db);
-  return db;
-}
-
-function save(db: DB) {
-  writeFileAtomic(userFile(currentUserId()), JSON.stringify(db));
+  const db = currentUserDB();
+  if (db) return db;
+  throw new Error("User data was not initialized. Run the authenticated request scope first.");
 }
 
 export function getDB(): DB {
@@ -52,9 +32,19 @@ export function getDB(): DB {
 /** Run a mutation against the DB and persist atomically. */
 export function mutate<T>(fn: (db: DB) => T): T {
   const db = load();
-  const out = fn(db);
-  save(db);
-  return out;
+  const result = fn(db);
+  markCurrentUserDBDirty();
+  return result;
+}
+
+export function hydrateUserDB(userId: string, value: DB | null | undefined, revision: number, exists: boolean): void {
+  const parsed = value ?? empty();
+  setCurrentUserDB(userId, {
+    ...empty(),
+    ...parsed,
+    learn: { ...emptyLearn(), ...(parsed.learn ?? {}) },
+    settings: { ...empty().settings, ...(parsed.settings ?? {}) },
+  }, revision, exists);
 }
 
 export const uid = () => crypto.randomUUID();

@@ -1,14 +1,12 @@
-import fs from "node:fs";
-import path from "node:path";
-import { DATA_DIR, writeFileAtomic } from "./data-dir";
-import { getAccount, listAccounts, userFile } from "./accounts";
+import { cachedAccount } from "./accounts";
 import { getDB, mutate } from "./db";
+import { getAppState, setAppState } from "./persistence";
 import { currentUserId } from "./scope";
 import type { Access, DB, Question } from "./types";
 
 /**
  * The community pool: every MCQ any signed-in user adds (uploaded PDF or sheet, or written by the AI) is also
- * saved here, in data/community.json, with its category (exam, subject, topic, difficulty) and its explanation.
+ * saved here in PostgreSQL, with its category (exam, subject, topic, difficulty) and its explanation.
  * syncCommunity() copies the pool into each account's own question bank, so practice, tests, progress and
  * bookmarks work on community questions exactly like on the account's own.
  */
@@ -19,48 +17,14 @@ interface Pool {
 }
 
 export const COMMUNITY_DOC_ID = "community";
-const FILE = path.join(DATA_DIR, "community.json");
-const g = globalThis as unknown as { __community?: { mtime: number; pool: Pool } };
 
 function read(): Pool {
-  const mtime = fs.statSync(FILE, { throwIfNoEntry: false })?.mtimeMs;
-  if (mtime !== undefined && g.__community?.mtime === mtime) return g.__community.pool;
-  const pool: Pool = mtime === undefined
-    ? { version: 0, questions: [] }
-    : JSON.parse(fs.readFileSync(FILE, "utf8"));
-
-  // Import original questions once, including accounts that have not signed in since the upgrade.
-  if (pool.catalogVersion !== 1) {
-    const questions = new Map<string, Question>();
-    function include(q: Question, ownerId: string, ownerName: string) {
-      if (!isShareable(q) || questions.has(q.hash)) return;
-      questions.set(q.hash, { ...q, docId: COMMUNITY_DOC_ID, community: { ownerId, ownerName, access: "free" } });
-    }
-    for (const q of pool.questions) {
-      if (q.community) include(q, q.community.ownerId, q.community.ownerName);
-    }
-    for (const account of listAccounts()) {
-      const file = userFile(account.id);
-      if (!fs.existsSync(file)) continue;
-      const db: DB = JSON.parse(fs.readFileSync(file, "utf8"));
-      for (const q of db.questions) {
-        if (q.docId === COMMUNITY_DOC_ID || q.docId?.startsWith("shared-")) continue;
-        include(q, account.id, account.name);
-      }
-    }
-    pool.questions = [...questions.values()];
-    pool.catalogVersion = 1;
-    pool.version++;
-    write(pool);
-    return pool;
-  }
-  if (mtime !== undefined) g.__community = { mtime, pool };
+  const pool = getAppState<Pool>("community", { version: 0, questions: [], catalogVersion: 1 });
   return pool;
 }
 
 function write(pool: Pool) {
-  writeFileAtomic(FILE, JSON.stringify(pool));
-  g.__community = undefined;
+  setAppState("community", pool);
 }
 
 /** Questions written from a news story depend on that story, which only the owner has, so they stay private. */
@@ -73,7 +37,7 @@ export function catalogQuestions(): readonly Question[] {
 /** Name shown next to a community question. */
 export function ownerLabel(): { ownerId: string; ownerName: string } {
   const id = currentUserId();
-  return { ownerId: id, ownerName: getAccount(id)?.name?.trim() || "A student" };
+  return { ownerId: id, ownerName: cachedAccount(id)?.name?.trim() || "A student" };
 }
 
 /** Add questions to the pool. Skips ones whose text and options are already there. */

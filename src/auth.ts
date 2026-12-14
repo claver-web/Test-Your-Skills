@@ -16,9 +16,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     ...authConfig.providers,
     Credentials({
       credentials: { email: {}, password: {} },
-      authorize(c) {
+      async authorize(c) {
         try {
-          const acct = verifyPassword(String(c?.email ?? ""), String(c?.password ?? ""));
+          const acct = await verifyPassword(String(c?.email ?? ""), String(c?.password ?? ""));
           return acct ? { id: acct.id, name: acct.name, email: acct.email } : null;
         } catch (e) {
           if (e instanceof AuthError) return null;
@@ -32,7 +32,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     async signIn({ profile, account }) {
       if (account?.provider === "credentials") return true; // already checked in authorize()
       if (!profile?.sub || !profile.email || profile.email_verified === false) return false;
-      upsertAccount({ id: profile.sub, email: profile.email, name: profile.name, image: profile.picture as string | undefined });
+      await upsertAccount({ id: profile.sub, email: profile.email, name: profile.name, image: profile.picture as string | undefined });
       return true;
     },
     /** Remember Google's stable user id in the session cookie. */

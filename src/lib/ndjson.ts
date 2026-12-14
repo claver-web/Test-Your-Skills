@@ -1,5 +1,8 @@
 /** Helper for streaming newline-delimited JSON events from route handlers. */
-export function ndjson(run: (send: (event: unknown) => void) => Promise<void>): Response {
+export function ndjson(
+  run: (send: (event: unknown) => void) => Promise<void>,
+  afterRun?: () => Promise<void>,
+): Response {
   const enc = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -15,6 +18,11 @@ export function ndjson(run: (send: (event: unknown) => void) => Promise<void>): 
       } catch (e) {
         send({ type: "error", message: e instanceof Error ? e.message : "Unexpected error" });
       } finally {
+        try {
+          await afterRun?.();
+        } catch {
+          send({ type: "error", message: "Could not persist the latest changes. Please retry." });
+        }
         try {
           controller.close();
         } catch {

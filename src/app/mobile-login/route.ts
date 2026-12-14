@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   if (!allowedRedirect(redirect)) return new Response("Invalid app link.", { status: 400 });
 
   const id = (await auth())?.user?.id;
-  const account = id ? getAccount(id) : null;
+  const account = id ? await getAccount(id) : null;
   if (!account) {
     const back = new URL("/signin", url);
     back.searchParams.set("next", url.pathname + url.search);

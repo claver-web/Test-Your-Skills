@@ -1,4 +1,5 @@
-import { getDocumentProxy } from "unpdf";
+import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
+import { get, head } from "@vercel/blob";
 import { friendlyError, hasApiKey } from "./ai";
 import { generateStructured } from "./llm";
 import { heuristicExtract } from "./heuristic";
@@ -143,6 +144,61 @@ export async function openPdf(buf: Buffer): Promise<PdfDoc> {
   return getDocumentProxy(view);
 }
 
+/** Open a private Blob-backed PDF using byte ranges so large source files are never buffered by a function. */
+export async function openPrivatePdf(pathname: string, displayName: string): Promise<{ pdf: PdfDoc; size: number }> {
+  const metadata = await head(pathname);
+  if (!metadata || !Number.isSafeInteger(metadata.size) || metadata.size <= 0 || metadata.size > 1024 * 1024 * 1024) {
+    throw new Error("The private PDF is missing, empty, or larger than 1 GB.");
+  }
+  const size = metadata.size;
+  const pdfjs = await getResolvedPDFJS();
+  const transport = new pdfjs.PDFDataRangeTransport(size, null, false, displayName);
+  transport.requestDataRange = (begin, end) => {
+    void (async () => {
+      const result = await get(pathname, {
+        access: "private",
+        useCache: false,
+        headers: { Range: `bytes=${begin}-${Math.min(end, size) - 1}` },
+      });
+      if (!result || result.statusCode !== 200 || !result.stream) throw new Error("PDF range was not available.");
+      const contentRange = result.headers.get("content-range");
+      const match = contentRange && /^bytes (\d+)-(\d+)\/(\d+)$/.exec(contentRange);
+      if (!match || Number(match[1]) !== begin || Number(match[3]) !== size) {
+        await result.stream.cancel();
+        throw new Error("Private Blob storage did not provide a bounded PDF range response.");
+      }
+      const expected = Number(match[2]) - begin + 1;
+      if (expected <= 0 || expected > 1024 * 1024) {
+        await result.stream.cancel();
+        throw new Error("PDF range request exceeded the allowed chunk size.");
+      }
+      const bytes = new Uint8Array(expected);
+      const reader = result.stream.getReader();
+      let offset = 0;
+      try {
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (offset + value.byteLength > expected) throw new Error("PDF range response was larger than requested.");
+          bytes.set(value, offset);
+          offset += value.byteLength;
+        }
+      } finally {
+        reader.releaseLock();
+      }
+      if (offset !== expected) throw new Error("PDF range response was incomplete.");
+      transport.onDataRange(begin, bytes);
+    })().catch(() => transport.abort());
+  };
+  const pdf = await getDocumentProxy(undefined, {
+    range: transport,
+    rangeChunkSize: 64 * 1024,
+    disableAutoFetch: true,
+    disableStream: true,
+  });
+  return { pdf, size };
+}
+
 /** Text of pages from..to (1-based, inclusive), one string per page. Only these pages are read. */
 export async function pageTexts(pdf: PdfDoc, from: number, to: number): Promise<string[]> {
   const out: string[] = [];
@@ -197,7 +253,7 @@ export async function extractSlice(a: { pages: string[]; firstPage: number; hint
 
   const source = a.visionSource ? await a.visionSource() : null;
   if (!source) {
-    warnings.push(`Pages ${firstPage}-${lastPage} hold their questions as pictures, and this PDF is too big to read that way with the current AI provider. Use Gemini, or split the file into parts under 30 MB.`);
+    warnings.push(`Pages ${firstPage}-${lastPage} hold their questions as pictures, and the PDF is too large to attach for visual reading. Split scanned PDFs into files under 30 MB.`);
     return { raw: [], method: "vision", warnings };
   }
   // The text layer still carries the question numbers (Q215.) even when the questions themselves are pictures.

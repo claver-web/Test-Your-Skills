@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 /** Stop reading a PDF. Questions already saved stay in the bank. */
 async function DELETEHandler(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  return cancelJob(id) ? Response.json({ ok: true }) : Response.json({ error: "Not found" }, { status: 404 });
+  return await cancelJob(id) ? Response.json({ ok: true }) : Response.json({ error: "Not found" }, { status: 404 });
 }
 
 export const DELETE = authed(DELETEHandler);

@@ -15,11 +15,11 @@ async function POSTHandler(req: Request) {
   const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = body.data;
 
   if (!verifyCheckoutSignature(orderId, paymentId, signature)) return Response.json({ error: "Payment could not be verified." }, { status: 400 });
-  const order = getOrder(orderId);
+  const order = await getOrder(orderId);
   if (!order || order.userId !== currentUserId()) return Response.json({ error: "This order does not belong to your account." }, { status: 403 });
 
-  grantPro(paymentId, orderId);
-  return Response.json({ ok: true, proUntil: getAccount(order.userId)?.proUntil ?? null });
+  await grantPro(paymentId, orderId);
+  return Response.json({ ok: true, proUntil: (await getAccount(order.userId))?.proUntil ?? null });
 }
 
 export const POST = authed(POSTHandler);

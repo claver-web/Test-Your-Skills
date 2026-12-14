@@ -4,6 +4,8 @@ import { friendlyError } from "@/lib/ai";
 import { consumeAi, refundAi } from "@/lib/accounts";
 import { runPyqAgent } from "@/lib/agent";
 import { ndjson } from "@/lib/ndjson";
+import { currentUserId } from "@/lib/scope";
+import { flushPersistence } from "@/lib/persistence";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -20,15 +22,15 @@ const Body = z.object({
 async function POSTHandler(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Enter at least an exam name (e.g. SSC CGL)." }, { status: 400 });
-  consumeAi();
+  await consumeAi();
   return ndjson(async (send) => {
     try {
       await runPyqAgent(parsed.data, send);
     } catch (e) {
-      refundAi();
+      await refundAi();
       send({ type: "error", message: friendlyError(e) });
     }
-  });
+  }, () => flushPersistence(currentUserId()));
 }
 
 export const POST = authed(POSTHandler);

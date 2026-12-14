@@ -10,7 +10,7 @@ async function DELETEHandler(_req: Request, ctx: { params: Promise<{ id: string 
   const { id } = await ctx.params;
   if (id.startsWith("shared-")) return Response.json({ error: "Sample papers are added by the site admin and cannot be deleted." }, { status: 403 });
   if (id === "community") return Response.json({ error: "Community MCQs are added by other students and cannot be deleted here." }, { status: 403 });
-  cancelJob(id); // stop reading it if it is still being read
+  await cancelJob(id); // stop reading it if it is still being read
   const removed = mutate((db) => {
     const ids = new Set(db.questions.filter((q) => q.docId === id).map((q) => q.id));
     retract(ids);
