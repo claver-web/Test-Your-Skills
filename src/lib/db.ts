@@ -74,6 +74,7 @@ export function filterQuestions(db: DB, f: QuestionFilters): Question[] {
   return visibleQuestions(db).filter((x) => {
     if (f.exam && x.exam !== f.exam) return false;
     if (f.subject && x.subject !== f.subject) return false;
+    if (f.subjects?.length && !f.subjects.includes(x.subject)) return false;
     if (f.topic && x.topic !== f.topic) return false;
     if (f.difficulty && x.difficulty !== f.difficulty) return false;
     if (f.year && x.year !== f.year) return false;
@@ -102,7 +103,9 @@ export function parseFilters(
     return s && s.trim() ? s.trim() : undefined;
   };
   const year = get("year");
+  const many = sp instanceof URLSearchParams ? sp.getAll("subjects") : [sp.subjects ?? []].flat();
   return {
+    subjects: many.length ? many : undefined,
     exam: get("exam"),
     subject: get("subject"),
     topic: get("topic"),
@@ -149,7 +152,20 @@ export function getFacets(db: DB, within?: QuestionFilters): Facets {
 }
 
 /** Insert questions, skipping duplicates. Returns counts. */
-export function addQuestions(items: Omit<Question, "id" | "hash" | "createdAt">[]): {
+/** Save questions for this account only, without sharing them. Used for ones made on the spot for a mock test. */
+export function addPrivate(items: Omit<Question, "id" | "hash" | "createdAt">[]): Question[] {
+  return mutate((db) => {
+    const made = items.map((it) => ({ ...it, id: uid(), hash: questionHash(it.text, it.options), createdAt: new Date().toISOString() }));
+    db.questions.push(...made);
+    return made;
+  });
+}
+
+const MAX_OWN_QUESTIONS = 20_000;
+const fits = (q: Pick<Question, "text" | "options" | "explanation">) =>
+  q.text.length <= 4000 && q.explanation.length <= 6000 && q.options.every((o) => o.length <= 1000);
+
+export function addQuestions(items: Omit<Question, "id" | "hash" | "createdAt">[], { share = true } = {}): {
   added: Question[];
   duplicates: number;
 } {
@@ -158,7 +174,10 @@ export function addQuestions(items: Omit<Question, "id" | "hash" | "createdAt">[
     const seen = new Set(db.questions.map((q) => q.hash));
     const added: Question[] = [];
     let duplicates = 0;
+    let room = MAX_OWN_QUESTIONS - db.questions.filter((q) => q.docId !== "community").length;
     for (const it of items) {
+      if (!fits(it)) continue;
+      if (room <= 0) break;
       const hash = questionHash(it.text, it.options);
       if (seen.has(hash)) {
         duplicates++;
@@ -167,9 +186,10 @@ export function addQuestions(items: Omit<Question, "id" | "hash" | "createdAt">[
       seen.add(hash);
       const q: Question = { ...it, id: uid(), hash, createdAt: new Date().toISOString() };
       // Every question an account adds goes to the community pool, so every other account can practise it too.
-      if (isShareable(q)) q.community = { ...owner, access: "free" };
+      if (share && isShareable(q)) q.community = { ...owner, access: "free" };
       db.questions.push(q);
       added.push(q);
+      room--;
     }
     contribute(added);
     return { added, duplicates };

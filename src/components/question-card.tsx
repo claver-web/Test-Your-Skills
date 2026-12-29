@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Bubble } from "./bubble";
 import { useGuru } from "./guru";
 import { Badge, cx, difficultyTone } from "./ui";
 
@@ -42,7 +43,7 @@ export function QuestionMeta({ q }: { q: Pick<CardQuestion, "subject" | "topic" 
       {q.source === "web" &&
         (q.sourceUrl ? (
           <a href={q.sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex rounded-md bg-surface-2 px-2 py-0.5 text-xs font-medium text-brand underline">
-            Web source ↗
+            Web source
           </a>
         ) : (
           <Badge>Web</Badge>
@@ -79,7 +80,7 @@ export function QuestionCard({
   }
 
   return (
-    <article className="rounded-2xl border border-line bg-surface p-5 sm:p-6">
+    <article className="rounded-2xl bg-surface p-5 sm:p-6">
       <div className="mb-3 flex items-start justify-between gap-3">
         <QuestionMeta q={q} />
         <div className="flex shrink-0 items-center gap-1">
@@ -117,12 +118,12 @@ export function QuestionCard({
         </div>
       </div>
 
-      <h3 className={cx("font-serif whitespace-pre-line font-medium leading-relaxed", large ? "text-xl" : "text-lg")}>
+      <h3 className={cx("read whitespace-pre-line !font-sans font-semibold", large ? "text-2xl" : "text-xl")}>
         {index !== undefined && <span className="mr-2 text-muted">{index}.</span>}
         {q.text}
       </h3>
 
-      <ul className="mt-4 space-y-2">
+      <ul className="mt-4 space-y-2.5" data-fresh={picked !== null || undefined}>
         {q.options.map((o, i) => {
           const correct = reveal && i === q.answerIndex;
           const wrong = reveal && picked === i && i !== q.answerIndex;
@@ -132,14 +133,11 @@ export function QuestionCard({
                 type="button"
                 disabled={reveal}
                 onClick={() => setPicked(i)}
-                className={cx(
-                  "flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition",
-                  large ? "text-lg" : "text-[15px]",
-                  correct ? "border-good bg-good-soft" : wrong ? "border-bad bg-bad-soft" : "border-line hover:bg-surface-2 disabled:hover:bg-transparent",
-                )}
+                data-verdict={correct ? "right" : wrong ? "wrong" : undefined}
+                className={cx("answer flex w-full items-start gap-3 rounded-xl p-2 text-left", large ? "text-xl" : "text-[17px]")}
               >
-                <span className="bubble mt-0.5" data-state={correct ? "right" : wrong ? "wrong" : undefined}>{L(i)}</span>
-                <span className="font-serif leading-relaxed">{o}</span>
+                <Bubble letter={L(i)} state={correct ? "right" : wrong ? "wrong" : undefined} size="2.25rem" burst={correct && picked === i} />
+                <span className="self-center leading-snug">{o}</span>
               </button>
             </li>
           );
@@ -148,24 +146,24 @@ export function QuestionCard({
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {!reveal && (
-          <button type="button" onClick={() => setShown(true)} className="rounded-md bg-ink px-4 py-1.5 text-sm font-semibold text-surface hover:opacity-90">
+          <button type="button" onClick={() => setShown(true)} className="rounded-full bg-ink px-4 py-1.5 text-[15px] font-semibold text-surface hover:opacity-90">
             Show answer
           </button>
         )}
         <button
           type="button"
           onClick={() => guru.ask("Explain this question simply: why is the correct option right, and why are the others wrong? Add a trick to remember it.", { questionId: q.id })}
-          className="rounded-md px-3 py-1.5 text-sm font-semibold text-brand hover:bg-brand-soft"
+          className="rounded-full px-3 py-1.5 text-[15px] font-semibold text-brand hover:bg-brand-soft"
         >
           Explain this
         </button>
-        <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-lg px-3 py-1.5 text-sm text-muted hover:bg-surface-2">
+        <button type="button" onClick={() => setEditing((v) => !v)} className="rounded-full px-3 py-1.5 text-[15px] text-muted hover:bg-surface-2">
           {note ? "Edit note" : "Add note"}
         </button>
       </div>
 
       {reveal && (
-        <div className={cx("mt-4 rounded-xl bg-surface-2 p-4 leading-relaxed", large ? "text-lg" : "text-[15px]")}>
+        <div className={cx("mt-4 rounded-xl bg-surface-2 p-4 leading-relaxed", large ? "text-lg" : "text-base")}>
           <p className="font-semibold">
             Answer: {L(q.answerIndex)}. <span className="font-normal">{q.options[q.answerIndex]}</span>
           </p>
@@ -179,10 +177,10 @@ export function QuestionCard({
         </div>
       )}
 
-      {note && !editing && <p className="mt-3 rounded-lg border-l-4 border-warn bg-warn-soft px-3 py-2 text-sm">📝 {note}</p>}
+      {note && !editing && <p className="mt-3 rounded-xl bg-warn-soft px-4 py-2.5">{note}</p>}
       {editing && (
         <div className="mt-3 flex gap-2">
-          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder="Your note, shortcut or mnemonic…" className="flex-1 rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand" />
+          <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder="Your note, shortcut or mnemonic…" className="flex-1 rounded-lg border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand" />
           <button
             type="button"
             className="self-end rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-fg"

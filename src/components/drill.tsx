@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Bubble, Burst } from "./bubble";
 import { Card, button, cx } from "./ui";
 
 type Kind = "tables" | "squares" | "cubes" | "roots" | "addsub";
@@ -125,9 +126,9 @@ export function Drill({ best }: { best: Record<string, number> }) {
       <div className="space-y-4">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {KINDS.map((k) => (
-            <button key={k.id} onClick={() => setKind(k.id)} aria-pressed={kind === k.id} className={cx("rounded-2xl border p-4 text-left transition", kind === k.id ? "border-brand bg-brand-soft" : "border-line bg-surface hover:bg-surface-2")}>
+            <button key={k.id} onClick={() => setKind(k.id)} aria-pressed={kind === k.id} data-verdict={kind === k.id ? "on" : undefined} className={"answer rounded-2xl p-5 text-left"}>
               <div className="text-2xl">{k.emoji}</div>
-              <div className="mt-1 font-semibold">{k.label}</div>
+              <div className="mt-1 font-display text-xl font-bold">{k.label}</div>
               <div className="text-sm text-muted">{k.desc}</div>
               <div className="mt-2 text-xs text-muted">Best: {best[k.id] ?? 0}</div>
             </button>
@@ -144,16 +145,23 @@ export function Drill({ best }: { best: Record<string, number> }) {
     const acc = total ? Math.round((correct / total) * 100) : 0;
     return (
       <Card className="text-center">
-        <div className="text-6xl">{correct >= 20 ? "🚀" : correct >= 10 ? "🎉" : "💪"}</div>
-        <h2 className="mt-2 text-2xl font-semibold">{correct} correct in 60 seconds</h2>
+        <div className="relative inline-block">
+          <Bubble letter={String(correct)} state={correct >= 10 ? "right" : "on"} size="7rem" />
+          {correct >= 10 && (
+            <span className="absolute left-1/2 top-1/2">
+              <Burst n={24} reach={11} />
+            </span>
+          )}
+        </div>
+        <h2 className="mt-2 text-3xl font-extrabold">{correct} correct in 60 seconds</h2>
         <p className="mt-1 text-muted">
-          Accuracy {acc}% · best streak {maxCombo} {result && result.best === correct && correct > 0 ? "· 🏅 new personal best!" : ""}
+          Accuracy {acc}%, best run {maxCombo}.{result && result.best === correct && correct > 0 ? " That is your personal best!" : ""}
         </p>
         {result && (
-          <div className="mx-auto mt-4 max-w-xs rounded-xl bg-brand-soft p-3">
-            <div className="text-2xl font-bold text-brand">+{result.xpGained} XP</div>
-            <div className="text-sm text-muted">
-              Level {result.level} · {result.title}
+          <div className="mx-auto mt-4 max-w-xs pop-in rounded-2xl bg-hi p-4 text-[#10233f]">
+            <div className="font-display text-4xl font-extrabold leading-none">+{result.xpGained} XP</div>
+            <div className="text-sm">
+              Level {result.level}, {result.title}
             </div>
           </div>
         )}
@@ -185,19 +193,19 @@ export function Drill({ best }: { best: Record<string, number> }) {
   }
 
   return (
-    <Card className={cx("text-center transition-colors", flash === "ok" && "border-good bg-good-soft", flash === "bad" && "border-bad bg-bad-soft")}>
+    <Card className={cx("text-center transition-colors", flash === "ok" && "bg-good-soft", flash === "bad" && "bg-bad-soft")}>
       <div className="flex items-center justify-between text-sm">
-        <span className={cx("rounded-lg px-3 py-1 font-mono text-lg tabular-nums", left <= 10 ? "bg-bad-soft text-bad" : "bg-surface-2")} role="timer">
+        <span className={cx("rounded-full px-4 py-1 font-display text-xl font-bold tabular-nums", left <= 10 ? "bg-bad-soft text-bad" : "bg-surface-2")} role="timer">
           {left}s
         </span>
-        <span className="font-medium">✅ {correct}</span>
-        <span className={cx("rounded-full px-2.5 py-0.5", combo >= 5 ? "bg-warn-soft font-semibold text-warn" : "bg-surface-2 text-muted")}>🔥 {combo}</span>
+        <span className="text-base font-semibold">{correct} right</span>
+        <span className={cx("rounded-full px-3 py-0.5 text-base", combo >= 5 ? "bg-hi font-bold text-[#10233f]" : "bg-surface-2 text-muted")}>{combo} in a row</span>
       </div>
-      <div className="my-8 text-6xl font-bold tracking-tight tabular-nums sm:text-7xl" aria-live="polite">
+      <div className="my-10 font-display text-6xl font-extrabold tabular-nums sm:text-8xl" aria-live="polite">
         {q.text} = ?
       </div>
       <form onSubmit={submit} className="mx-auto flex max-w-xs gap-2">
-        <input ref={input} value={val} onChange={(e) => setVal(e.target.value.replace(/[^\d-]/g, ""))} inputMode="numeric" autoComplete="off" aria-label="Your answer" className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-4 py-3 text-center text-2xl outline-none focus:border-brand" />
+        <input ref={input} value={val} onChange={(e) => setVal(e.target.value.replace(/[^\d-]/g, ""))} inputMode="numeric" autoComplete="off" aria-label="Your answer" className="min-w-0 flex-1 rounded-xl border-2 border-line bg-surface px-4 py-3 text-center text-2xl outline-none focus:border-brand" />
         <button type="submit" className={button("primary", "px-5")}>
           Go
         </button>

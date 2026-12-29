@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getAccount } from "@/lib/accounts";
+import { Cast } from "@/components/bubble";
+import { Gaze } from "@/components/gaze";
 import { PasswordForm } from "@/components/password-form";
 import { signInWithGoogle } from "../actions";
 
@@ -19,16 +21,16 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
   if (id && await getAccount(id)) redirect(next.startsWith("/") && !next.startsWith("//") ? next : "/");
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-12">
-      <div className="mb-8 flex gap-2" aria-hidden>
-        {["A", "B", "C", "D"].map((l, i) => (
-          <span key={l} className="bubble !h-9 !w-9 !text-sm" data-state={i === 2 ? "on" : undefined}>
-            {l}
-          </span>
-        ))}
-      </div>
-      <h1 className="text-4xl font-extrabold leading-[1.05]">Sign in to start practising</h1>
-      <p className="mt-3 text-[15px] text-muted">Your question bank, test history and progress are saved to your own account, so they follow you on any device.</p>
+    <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
+      <Gaze className="shy flex flex-col justify-center bg-panel px-6 py-8 text-white lg:px-16">
+        <p className="font-display text-xl font-extrabold lg:absolute lg:top-10">ExamPrep AI</p>
+        <Cast size="clamp(4.25rem, 10vw, 9rem)" className="mt-4 lg:mt-0" />
+        <p className="mt-8 hidden max-w-lg font-display text-5xl font-extrabold leading-none lg:block">Every exam comes down to four bubbles.</p>
+        <p className="mt-4 hidden max-w-md text-lg lg:block">Practise MCQs for UPSC, SSC, Railway and Banking until you know which one to fill in.</p>
+      </Gaze>
+      <div className="mx-auto flex w-full max-w-md flex-col justify-center px-6 py-8">
+      <h1 className="text-4xl font-extrabold leading-none">Sign in to start practising</h1>
+      <p className="mt-3 text-base text-muted">Your question bank, test history and progress are saved to your own account, so they follow you on any device.</p>
 
       {error && (
         <p className="mt-6 rounded-lg border border-bad/40 bg-bad-soft px-4 py-3 text-sm text-bad" role="alert">
@@ -50,7 +52,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
         <input type="hidden" name="next" value={next} />
         <button
           type="submit"
-          className="flex w-full items-center justify-center gap-3 rounded-md border border-line bg-surface px-4 py-3 text-[15px] font-semibold transition hover:border-ink"
+          className="flex w-full items-center justify-center gap-3 rounded-full border-2 border-line bg-surface px-4 py-3 text-base font-semibold transition hover:border-ink"
         >
           <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden>
             <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
@@ -61,7 +63,8 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
           Continue with Google
         </button>
       </form>
-      <p className="mt-6 text-xs text-muted">With Google we only read your name, email and profile picture. If you forget a password there is no reset yet, so keep it safe or use Google.</p>
+      <p className="mt-6 text-sm text-muted">New here? Google creates your account too, with no password to remember. We only read your name, email and profile picture. If you forget a password there is no reset yet, so keep it safe or use Google.</p>
+      </div>
     </main>
   );
 }

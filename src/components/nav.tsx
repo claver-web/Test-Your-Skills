@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { signOutAction } from "@/app/actions";
+import { Bubble } from "./bubble";
 import { cx } from "./ui";
 
 export interface Me {
@@ -24,7 +25,7 @@ const BASE_LINKS = [
   { href: "/current-affairs", label: "Current Affairs", short: "News", icon: "M4 5h13a2 2 0 012 2v12H6a2 2 0 01-2-2V5zm15 4h2v8a2 2 0 01-2 2M8 9h7M8 13h7" },
   { href: "/library", label: "Questions", icon: "M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm4 4h8M8 13h8" },
   { href: "/practice", label: "Practice", icon: "M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" },
-  { href: "/performance", label: "Progress", icon: "M4 20V10m6 10V4m6 16v-7m4 7H2" },
+  { href: "/mock", label: "Mock test", short: "Test", icon: "M12 7v5l3 2M12 21a9 9 0 100-18 9 9 0 000 18z" },
 ];
 
 function Icon({ d }: { d: string }) {
@@ -49,7 +50,7 @@ function ThemeToggle() {
           localStorage.setItem("theme", next ? "dark" : "light");
         } catch {}
       }}
-      className="flex w-full items-center gap-3 rounded-md px-2.5 py-2 text-sm text-muted hover:text-ink"
+      className="flex w-full items-center gap-3 rounded-full px-3.5 py-2 text-[15px] text-muted hover:text-ink"
       aria-label="Toggle dark mode"
     >
       <Icon d={dark ? "M12 3v2m0 14v2M5 12H3m18 0h-2m-2.6-6.4l-1.4 1.4M7 17l-1.4 1.4m0-12.8L7 7m10 10l1.4 1.4M12 8a4 4 0 100 8 4 4 0 000-8z" : "M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"} />
@@ -65,13 +66,13 @@ export function Nav({ me }: { me: Me | null }) {
     href === "/" ? path === "/" : path.startsWith(href) || (href === "/library" && ["/upload", "/study", "/pyq"].some((p) => path.startsWith(p)));
   return (
     <>
-      {/* Desktop rail: every page is a row on an answer sheet; the current one is filled in. */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-16 flex-col border-r border-line bg-surface px-2 py-5 md:flex lg:w-56 lg:px-4">
-        <Link href="/" className="mb-8 flex items-center gap-2.5 px-1.5">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-extrabold text-surface">EP</span>
-          <span className="hidden text-lg font-bold leading-none lg:inline">ExamPrep AI</span>
+      {/* Desktop rail: every page is a bubble on an answer sheet; the current one is filled in. */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-20 flex-col overflow-y-auto bg-surface px-3 py-5 md:flex lg:w-60 lg:px-4">
+        <Link href="/" className="mb-7 flex items-center gap-3 px-1">
+          <Bubble letter="E" state="on" size="2.75rem" className="[--c:var(--hi)] [--on-c:#10233f]" />
+          <span className="hidden font-display text-xl font-extrabold leading-none lg:inline">ExamPrep AI</span>
         </Link>
-        <nav className="flex-1 space-y-0.5" aria-label="Main">
+        <nav className="flex-1 space-y-1" aria-label="Main">
           {LINKS.map((l) => {
             const on = active(l.href);
             return (
@@ -81,11 +82,19 @@ export function Nav({ me }: { me: Me | null }) {
                 aria-current={on ? "page" : undefined}
                 title={l.label}
                 className={cx(
-                  "group flex items-center gap-3 rounded-md px-2.5 py-2 text-[15px] transition-colors",
+                  "group flex items-center gap-3 rounded-full p-1 text-base transition-colors",
                   on ? "font-bold text-ink" : "font-medium text-muted hover:text-ink",
                 )}
               >
-                <span className="dot shrink-0 transition-colors group-hover:border-ink" data-on={on} aria-hidden />
+                <span
+                  className={cx(
+                    "grid h-11 w-11 shrink-0 place-items-center rounded-full border-2 transition-colors",
+                    on ? "border-omr bg-omr text-brand-fg" : "border-line group-hover:border-omr",
+                  )}
+                  aria-hidden
+                >
+                  <Icon d={l.icon} />
+                </span>
                 <span className="hidden lg:inline">{l.label}</span>
                 <span className="sr-only lg:hidden">{l.label}</span>
               </Link>
@@ -94,8 +103,8 @@ export function Nav({ me }: { me: Me | null }) {
         </nav>
         <ThemeToggle />
         {me && (
-          <div className="mt-3 border-t border-line pt-3">
-            <Link href="/pricing" className="flex items-center gap-2.5 rounded-md px-1.5 py-1.5 hover:bg-surface-2" title={me.email}>
+          <div className="mt-2 border-t-2 border-line pt-3">
+            <Link href="/pricing" className="flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 hover:bg-surface-2" title={me.email}>
               {me.image ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={me.image} alt="" width={32} height={32} referrerPolicy="no-referrer" className="h-8 w-8 shrink-0 rounded-full" />
@@ -108,7 +117,7 @@ export function Nav({ me }: { me: Me | null }) {
               </span>
             </Link>
             <form action={signOutAction}>
-              <button type="submit" className="mt-1 w-full rounded-md px-2.5 py-1.5 text-left text-sm text-muted hover:text-ink">
+              <button type="submit" className="mt-1 w-full rounded-full px-3 py-1.5 text-left text-sm text-muted hover:text-ink">
                 <span className="hidden lg:inline">Sign out</span>
                 <span className="lg:hidden" aria-label="Sign out">
                   ⎋
@@ -121,8 +130,9 @@ export function Nav({ me }: { me: Me | null }) {
 
       {/* Mobile top bar: plan and sign out */}
       {me && (
-        <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-2 md:hidden">
-          <Link href="/" className="text-base font-bold">
+        <div className="flex items-center justify-between bg-surface px-4 py-2 md:hidden">
+          <Link href="/" className="flex items-center gap-2 font-display text-lg font-extrabold">
+            <Bubble letter="E" state="on" size="2rem" className="[--c:var(--hi)] [--on-c:#10233f]" />
             ExamPrep AI
           </Link>
           <div className="flex items-center gap-3 text-sm">
@@ -139,7 +149,7 @@ export function Nav({ me }: { me: Me | null }) {
       )}
 
       {/* Mobile bottom bar */}
-      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t-2 border-line bg-surface pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Main">
         {LINKS.map((l) => {
           const on = active(l.href);
           return (
@@ -148,11 +158,12 @@ export function Nav({ me }: { me: Me | null }) {
               href={l.href}
               aria-current={on ? "page" : undefined}
               aria-label={l.label}
-              className={cx("relative flex flex-1 flex-col items-center gap-0.5 pb-2 pt-2.5 text-[11px]", on ? "font-bold text-ink" : "font-medium text-muted")}
+              className={cx("relative flex flex-1 flex-col items-center gap-0.5 pb-1.5 pt-1.5 text-xs", on ? "font-bold text-ink" : "font-medium text-muted")}
             >
-              <Icon d={l.icon} />
+              <span className={cx("grid h-8 w-11 place-items-center rounded-full transition-colors", on && "bg-omr text-brand-fg")}>
+                <Icon d={l.icon} />
+              </span>
               <span>{"short" in l ? l.short : l.label}</span>
-              <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-omr" hidden={!on} aria-hidden />
             </Link>
           );
         })}

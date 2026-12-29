@@ -17,6 +17,7 @@ interface Pool {
 }
 
 export const COMMUNITY_DOC_ID = "community";
+const MAX_POOL = 50_000;
 
 function read(): Pool {
   const pool = getAppState<Pool>("community", { version: 0, questions: [], catalogVersion: 1 });
@@ -34,10 +35,10 @@ export function catalogQuestions(): readonly Question[] {
   return read().questions;
 }
 
-/** Name shown next to a community question. */
+/** Name shown next to a community question: the first name only. */
 export function ownerLabel(): { ownerId: string; ownerName: string } {
   const id = currentUserId();
-  return { ownerId: id, ownerName: cachedAccount(id)?.name?.trim() || "A student" };
+  return { ownerId: id, ownerName: cachedAccount(id)?.name?.trim().split(/\s+/)[0] || "A student" };
 }
 
 /** Add questions to the pool. Skips ones whose text and options are already there. */
@@ -46,7 +47,7 @@ export function contribute(items: Question[]): void {
   if (!fresh.length) return;
   const pool = read();
   const seen = new Set(pool.questions.map((q) => q.hash));
-  const add = fresh.filter((q) => !seen.has(q.hash));
+  const add = fresh.filter((q) => !seen.has(q.hash)).slice(0, Math.max(0, MAX_POOL - pool.questions.length));
   if (!add.length) return;
   write({ ...pool, version: pool.version + 1, questions: [...pool.questions, ...add.map((q) => ({ ...q, docId: COMMUNITY_DOC_ID }))] });
 }

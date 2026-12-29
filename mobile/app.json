@@ -2,7 +2,7 @@
   "expo": {
     "name": "ExamPrep AI",
     "slug": "examprep-ai",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "scheme": "examprep",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -19,11 +19,23 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 3
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
-    "plugins": ["expo-router", "expo-status-bar", "expo-secure-store", "expo-web-browser"]
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ed42d3a6-8336-4889-92a3-1f41213e1e11"
+      }
+    },
+    "owner": "pehnchoo_coder"
   }
 }

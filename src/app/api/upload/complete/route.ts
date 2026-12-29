@@ -24,6 +24,7 @@ async function POSTHandler(request: Request) {
   try {
     const hints = upload.hints as { exam?: string; subject?: string; year?: number };
     const job = await createJob(upload.pathname, upload.name, hints, useAi);
+    if (useAi && !job.useAi) await refundAi(); // too long for AI reading, so it was not used
     await requireDatabase().blobUpload.delete({ where: { pathname: upload.pathname } });
     return Response.json({ job: view(job) });
   } catch (error) {

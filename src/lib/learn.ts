@@ -1,6 +1,6 @@
 import { charged } from "./accounts";
 import { generateStructured } from "./llm";
-import { ALL_CHAPTERS, getChapter, getTrack, type Chapter } from "./curriculum";
+import { ALL_CHAPTERS, TRACKS, getChapter, getTrack, type Chapter } from "./curriculum";
 import { getDB, mutate } from "./db";
 import { LessonSchema, type Lesson } from "./learn-types";
 import { SEED_LESSONS } from "./seed-lessons";
@@ -231,4 +231,18 @@ export function trackSummary(trackId: string) {
   const weak = attempted.filter((c) => prog[c.id].bestScore < 70).sort((a, b) => prog[a.id].bestScore - prog[b.id].bestScore);
   const next = t.chapters.find((c) => prog[c.id]?.status !== "completed");
   return { track: t, total: t.chapters.length, done: done.length, avg, weak, next, started: t.chapters.filter((c) => prog[c.id]).length };
+}
+
+/** The most recently opened unfinished chapter, if any. */
+export function resumeChapter(): Chapter | undefined {
+  const recent = Object.entries(getDB().learn.progress)
+    .filter(([, p]) => p.status === "started")
+    .sort((a, b) => b[1].lastAt.localeCompare(a[1].lastAt))[0];
+  return recent ? getChapter(recent[0]) : undefined;
+}
+
+/** What to study next: the unfinished chapter, else the first one not completed yet. */
+export function nextChapter(): Chapter {
+  const prog = getDB().learn.progress;
+  return resumeChapter() ?? TRACKS[0].chapters.find((c) => prog[c.id]?.status !== "completed") ?? TRACKS[0].chapters[0];
 }

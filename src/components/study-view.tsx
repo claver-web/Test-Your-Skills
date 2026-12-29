@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { QuestionList } from "./question-list";
 import { QuestionMeta, type CardQuestion } from "./question-card";
+import { Bubble } from "./bubble";
 import { useGuru } from "./guru";
 import { button, cx } from "./ui";
 
@@ -27,12 +28,12 @@ export function StudyView({ items, startIndex }: { items: CardQuestion[]; startI
     } catch {}
   }, [mode, answers, large]);
 
-  const seg = (active: boolean) => cx("px-3 py-1.5 text-sm font-medium", active ? "bg-brand text-brand-fg" : "bg-surface hover:bg-surface-2");
+  const seg = (active: boolean) => cx("rounded-full px-4 py-1.5 text-[15px] font-semibold", active ? "bg-brand text-brand-fg" : "hover:bg-surface");
 
   return (
     <div>
-      <div className="sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface/95 p-2.5 backdrop-blur">
-        <div className="flex overflow-hidden rounded-lg border border-line" role="group" aria-label="View mode">
+      <div className="sticky top-0 z-20 -mx-1 mb-4 flex flex-wrap items-center gap-3 rounded-3xl border-2 border-line bg-surface p-2">
+        <div className="flex rounded-full bg-surface-2 p-1" role="group" aria-label="View mode">
           <button className={seg(mode === "read")} onClick={() => setMode("read")}>
             Read
           </button>
@@ -96,9 +97,9 @@ function Flashcards({ items, large }: { items: CardQuestion[]; large: boolean })
         <span>
           Card {i + 1} of {items.length}
         </span>
-        <span className="hidden sm:inline">← → to move · Space to flip</span>
+        <span className="hidden sm:inline">Arrow keys move, Space flips</span>
       </div>
-      <div className="min-h-[320px] cursor-pointer rounded-3xl border border-line bg-surface p-6 sm:p-8" onClick={() => setFlip((f) => !f)} role="button" tabIndex={0} aria-label="Flip card">
+      <div key={`${i}-${flip}`} className="turn-in min-h-[320px] cursor-pointer rounded-[2rem] border-2 border-line bg-surface p-6 sm:p-8" onClick={() => setFlip((f) => !f)} role="button" tabIndex={0} aria-label="Flip card">
         <QuestionMeta q={q} />
         {!flip ? (
           <div className="mt-5">
@@ -106,7 +107,7 @@ function Flashcards({ items, large }: { items: CardQuestion[]; large: boolean })
             <ul className={cx("mt-5 space-y-2", large ? "text-lg" : "text-base")}>
               {q.options.map((o, k) => (
                 <li key={k} className="flex gap-3">
-                  <span className="font-semibold text-muted">{L(k)}.</span>
+                  <Bubble letter={L(k)} />
                   {o}
                 </li>
               ))}
@@ -115,7 +116,7 @@ function Flashcards({ items, large }: { items: CardQuestion[]; large: boolean })
           </div>
         ) : (
           <div className="mt-5">
-            <p className="text-sm font-semibold text-good">Answer</p>
+            <Bubble letter={L(q.answerIndex)} state="right" size="4rem" />
             <p className={cx("mt-1 font-semibold", large ? "text-2xl" : "text-xl")}>
               {L(q.answerIndex)}. {q.options[q.answerIndex]}
             </p>
@@ -126,13 +127,13 @@ function Flashcards({ items, large }: { items: CardQuestion[]; large: boolean })
       </div>
       <div className="mt-4 flex items-center justify-between gap-2">
         <button className={button("secondary")} onClick={() => go(-1)} disabled={i === 0}>
-          ← Previous
+          Previous
         </button>
         <button className={button("ghost", "text-brand")} onClick={() => guru.ask("Explain this question simply and give me a trick to remember it.", { questionId: q.id })}>
-          ✨ Explain with Guru
+          Explain with Guru
         </button>
         <button className={button("primary")} onClick={() => go(1)} disabled={i === items.length - 1}>
-          Next →
+          Next
         </button>
       </div>
     </div>

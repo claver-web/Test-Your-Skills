@@ -48,23 +48,32 @@ const CODE_MS = 60_000;
 const CODE_PREFIX = "mobile-code:";
 const codeKey = (code: string) => CODE_PREFIX + crypto.createHash("sha256").update(code).digest("hex");
 
-export async function issueCode(userId: string): Promise<string> {
+const fingerprint = (verifier: string) => crypto.createHash("sha256").update(verifier).digest("base64url");
+
+/** A secret for the app to keep, and its fingerprint to send through the browser. */
+export function newVerifier(): { verifier: string; challenge: string } {
+  const verifier = crypto.randomBytes(32).toString("base64url");
+  return { verifier, challenge: fingerprint(verifier) };
+}
+export const isChallenge = (c: string | null): c is string => !!c && /^[\w-]{43}$/.test(c);
+
+export async function issueCode(userId: string, challenge: string): Promise<string> {
   const { appState } = requireDatabase();
   await appState.deleteMany({ where: { key: { startsWith: CODE_PREFIX }, updatedAt: { lt: new Date(Date.now() - CODE_MS) } } });
   const code = crypto.randomBytes(32).toString("base64url");
-  await appState.create({ data: { key: codeKey(code), value: { userId, exp: Date.now() + CODE_MS } } });
+  await appState.create({ data: { key: codeKey(code), value: { userId, challenge, exp: Date.now() + CODE_MS } } });
   return code;
 }
 
-export async function takeCode(code: string): Promise<string | null> {
+export async function takeCode(code: string, verifier: string): Promise<string | null> {
   const { appState } = requireDatabase();
   const key = codeKey(code);
   const row = await appState.findUnique({ where: { key } });
   if (!row) return null;
   // Deleting is what claims the code: if two requests race, only one of them deletes the row.
   if ((await appState.deleteMany({ where: { key } })).count !== 1) return null;
-  const { userId, exp } = row.value as { userId: string; exp: number };
-  return exp >= Date.now() ? userId : null;
+  const { userId, challenge, exp } = row.value as { userId: string; challenge?: string; exp: number };
+  return exp >= Date.now() && challenge === fingerprint(verifier) ? userId : null;
 }
 
 /**

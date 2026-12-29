@@ -6,6 +6,8 @@ import { closePdf, extractSlice, normalizeExtracted, openPrivatePdf, pageTexts, 
 import { deleteGeminiFile, uploadPdfToGemini, type GeminiFile } from "./llm";
 import { currentUserId } from "./scope";
 import { requireDatabase } from "./data-dir";
+import { getAccount, isPro } from "./accounts";
+import { DAY, hit } from "./limits";
 
 export interface Job {
   id: string;
@@ -33,6 +35,33 @@ export type JobView = Omit<Job, "userId" | "key" | "hints" | "useAi" | "createdA
 
 const g = globalThis as unknown as { __uploadRunning?: Set<string> };
 const running = (g.__uploadRunning ??= new Set<string>());
+
+export const MAX_PDF_BYTES = 100 * 1024 * 1024;
+const MAX_RUNNING = 3;
+const UPLOADS_PER_DAY = 20;
+/** AI reading costs money for every page, so longer books use the basic parser. */
+const MAX_AI_PAGES = { free: 100, pro: 1000 };
+
+/** Delete PDFs that were sent but never finished, so they do not fill the storage. */
+async function removeAbandoned(): Promise<void> {
+  const { blobUpload, uploadJob } = requireDatabase();
+  const [sent, jobs] = await Promise.all([
+    blobUpload.findMany({ where: { createdAt: { lt: new Date(Date.now() - DAY) } }, take: 20 }),
+    uploadJob.findMany({ where: { status: "running", updatedAt: { lt: new Date(Date.now() - 7 * DAY) } }, select: { id: true, blobPath: true }, take: 20 }),
+  ]);
+  const paths = [...sent.map((x) => x.pathname), ...jobs.map((x) => x.blobPath)].filter(Boolean);
+  if (paths.length) await del(paths);
+  await blobUpload.deleteMany({ where: { pathname: { in: sent.map((x) => x.pathname) } } });
+  await uploadJob.deleteMany({ where: { id: { in: jobs.map((x) => x.id) } } });
+}
+
+/** Why this account may not send another PDF now, or null when it may. */
+export async function uploadRefusal(): Promise<string | null> {
+  const userId = currentUserId();
+  await removeAbandoned().catch((e) => console.error("Could not remove abandoned uploads", e));
+  if ((await requireDatabase().uploadJob.count({ where: { userId, status: "running" } })) >= MAX_RUNNING) return `You already have ${MAX_RUNNING} PDFs being read. Finish or cancel one first.`;
+  return (await hit(`upload:${userId}`, UPLOADS_PER_DAY, DAY)) ? null : `You can add ${UPLOADS_PER_DAY} PDFs a day. Please continue tomorrow.`;
+}
 
 function assertBlobConfigured() {
   if (!process.env.BLOB_STORE_ID && !process.env.BLOB_READ_WRITE_TOKEN) {
@@ -156,7 +185,7 @@ export async function pendingJobs(): Promise<JobView[]> {
 }
 
 /** Register an uploaded private Blob and count its pages without writing it to a local filesystem. */
-export async function createJob(blobPath: string, name: string, hints: Hints, useAi: boolean): Promise<Job> {
+export async function createJob(blobPath: string, name: string, hints: Hints, wantAi: boolean): Promise<Job> {
   const id = uid();
   try {
     const { pdf } = await openPrivatePdf(blobPath, name);
@@ -173,15 +202,18 @@ export async function createJob(blobPath: string, name: string, hints: Hints, us
     } finally {
       await closePdf(pdf);
     }
+    const account = await getAccount(currentUserId());
+    const useAi = wantAi && !!account && pages <= MAX_AI_PAGES[isPro(account) ? "pro" : "free"];
+    const warnings = wantAi && !useAi ? [`This PDF has ${pages} pages, too many for AI reading on your plan, so the basic reader is used. Split it to use AI.`] : [];
     const job: Job = {
       id, userId: currentUserId(), name, hints, useAi, pages, partSize, parts,
-      nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings: [],
+      nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings,
       key, blobPath, status: "running", createdAt: new Date().toISOString(),
     };
     await requireDatabase().uploadJob.create({
       data: {
         id, userId: job.userId, name, hints: JSON.parse(JSON.stringify(hints)), useAi, pages, partSize, parts,
-        nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings: [],
+        nextPart: 0, added: 0, found: 0, duplicates: 0, method: "text", warnings,
         answerKey: key, blobPath, status: "running",
       },
     });

@@ -6,7 +6,7 @@ import { getDB } from "@/lib/db";
 import { computeStats } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Performance" };
+export const metadata = { title: "Progress" };
 
 function PerformancePage() {
   const s = computeStats(getDB());
@@ -14,7 +14,7 @@ function PerformancePage() {
   if (!s.attempted) {
     return (
       <>
-        <PageHeader title="Performance" subtitle="Accuracy, speed and weak areas, tracked by subject, topic, difficulty, exam and year." />
+        <PageHeader title="Progress" subtitle="Accuracy, speed and weak areas, tracked by subject, topic, difficulty, exam and year." />
         <Empty title="No attempts yet" body="Answer a few questions and your analytics will show up here." href="/practice" cta="Start practising" />
         <div className="mt-5 grid gap-5 lg:grid-cols-2">
           {LearnPerformance()}
@@ -28,7 +28,7 @@ function PerformancePage() {
   return (
     <>
       <PageHeader
-        title="Performance"
+        title="Progress"
         subtitle="Where you are strong, where you lose marks, and how fast you answer."
         actions={
           s.weakTopics.length > 0 ? (
@@ -39,7 +39,7 @@ function PerformancePage() {
         }
       />
 
-      <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <div className="mb-10 grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-5">
         <Stat label="Accuracy" value={`${s.accuracy}%`} hint={`${s.correct} of ${s.attempted} correct`} />
         <Stat label="Attempted" value={s.attempted} hint={`${s.unattempted} never tried`} />
         <Stat label="Avg time" value={fmtTime(s.avgTime)} hint="per question" />
@@ -49,27 +49,27 @@ function PerformancePage() {
 
       <div className="grid gap-5 lg:grid-cols-2">
         <Card>
-          <h2 className="mb-4 font-semibold">Last 14 days</h2>
+          <h2 className="mb-4 text-xl font-bold">Last 14 days</h2>
           <DailyChart data={s.daily} />
         </Card>
 
         <Card>
-          <h2 className="mb-1 font-semibold">Weak topics</h2>
+          <h2 className="mb-1 text-xl font-bold">Weak topics</h2>
           <p className="mb-4 text-xs text-muted">Below 60% accuracy with at least 3 attempts. Tap to practise.</p>
           <BarList rows={s.weakTopics.map((t) => ({ key: t.key, accuracy: t.accuracy, attempted: t.attempted, sub: t.subject }))} emptyText="No weak topics yet. Nice! Keep attempting more questions." href={topicHref} />
         </Card>
 
         <Card>
-          <h2 className="mb-4 font-semibold">By subject</h2>
+          <h2 className="mb-4 text-xl font-bold">By subject</h2>
           <BarList rows={s.bySubject} href={(k) => `/practice?subject=${encodeURIComponent(k)}`} />
         </Card>
 
         <Card>
-          <h2 className="mb-4 font-semibold">By difficulty</h2>
+          <h2 className="mb-4 text-xl font-bold">By difficulty</h2>
           <BarList rows={["basic", "intermediate", "advanced"].map((d) => s.byDifficulty.find((x) => x.key === d)).filter((x): x is NonNullable<typeof x> => !!x)} />
           {s.byExam.length > 0 && (
             <>
-              <h2 className="mb-4 mt-6 font-semibold">By exam</h2>
+              <h2 className="mb-4 mt-8 text-xl font-bold">By exam</h2>
               <BarList rows={s.byExam} />
             </>
           )}
@@ -77,13 +77,13 @@ function PerformancePage() {
 
         {s.byYear.length > 0 && (
           <Card>
-            <h2 className="mb-4 font-semibold">By previous-year paper</h2>
+            <h2 className="mb-4 text-xl font-bold">By previous-year paper</h2>
             <BarList rows={s.byYear} href={(k) => `/practice?year=${k}`} />
           </Card>
         )}
 
         <Card>
-          <h2 className="mb-4 font-semibold">All topics</h2>
+          <h2 className="mb-4 text-xl font-bold">All topics</h2>
           <div className="max-h-96 overflow-y-auto pr-1">
             <BarList rows={s.byTopic.map((t) => ({ key: t.key, accuracy: t.accuracy, attempted: t.attempted, sub: t.subject }))} href={topicHref} />
           </div>
@@ -92,7 +92,7 @@ function PerformancePage() {
         {LearnPerformance()}
 
         <Card className="lg:col-span-2">
-          <h2 className="mb-4 font-semibold">Recent sessions</h2>
+          <h2 className="mb-4 text-xl font-bold">Recent sessions</h2>
           {s.recentSessions.length === 0 ? (
             <p className="text-sm text-muted">None yet.</p>
           ) : (
@@ -101,7 +101,7 @@ function PerformancePage() {
                 <li key={x.id}>
                   <Link href={`/session/${x.id}`} className="flex items-center justify-between gap-3 py-2.5 hover:text-brand">
                     <span className="min-w-0 truncate">
-                      <span className="font-medium">{x.title}</span> <span className="text-xs text-muted">· {x.mode === "test" ? "Test" : "Practice"} · {fmtDate(x.at)}</span>
+                      <span className="font-medium">{x.title}</span> <span className="text-xs text-muted">{x.mode === "test" ? "Test" : "Practice"}, {fmtDate(x.at)}</span>
                     </span>
                     <span className="shrink-0 text-sm tabular-nums text-muted">{x.finished ? `${x.score} / ${x.total}` : "In progress"}</span>
                   </Link>

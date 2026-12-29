@@ -25,7 +25,9 @@ const safeEqual = (a: string, b: string) => {
 
 /** Checks the signature Razorpay's checkout returns after a payment. */
 export function verifyCheckoutSignature(orderId: string, paymentId: string, signature: string): boolean {
-  const expected = createHmac("sha256", process.env.RAZORPAY_KEY_SECRET ?? "").update(`${orderId}|${paymentId}`).digest("hex");
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret) return false;
+  const expected = createHmac("sha256", secret).update(`${orderId}|${paymentId}`).digest("hex");
   return safeEqual(expected, signature);
 }
 

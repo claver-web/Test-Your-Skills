@@ -50,5 +50,9 @@ export function friendlyError(err: unknown): string {
     if (err.status === 429) return "Gemini rate limit or quota reached. Wait a minute and try again, or check your quota.";
     return `Gemini error (${err.status}): ${err.message.slice(0, 300)}`;
   }
+  if (err instanceof Error && (/^Prisma/.test(err.name) || /^(P\d{4}|E[A-Z]+)$/.test(String((err as { code?: unknown }).code)))) {
+    console.error(err);
+    return "Something went wrong on the server. Please try again.";
+  }
   return err instanceof Error ? err.message : "Unexpected error";
 }

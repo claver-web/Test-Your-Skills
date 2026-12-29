@@ -14,7 +14,7 @@ export function Pagination({ page, pages, basePath, params }: { page: number; pa
     <nav className="mt-6 flex items-center justify-center gap-3" aria-label="Pagination">
       {page > 1 ? (
         <Link href={href(page - 1)} className={button("secondary")}>
-          ← Previous
+          Previous
         </Link>
       ) : (
         <span />
@@ -24,7 +24,7 @@ export function Pagination({ page, pages, basePath, params }: { page: number; pa
       </span>
       {page < pages ? (
         <Link href={href(page + 1)} className={button("secondary")}>
-          Next →
+          Next
         </Link>
       ) : (
         <span />

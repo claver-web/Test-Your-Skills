@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
-import { Card, Button, Chip, ErrorBox, Screen, Title, Txt, Wrap } from "@/components/ui";
+import { CountPicker, SubjectPicker } from "@/components/pickers";
+import { Button, Card, Chip, ErrorBox, Row, Screen, Title, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { startSession } from "@/lib/sessions";
 
@@ -11,7 +12,7 @@ interface Facets {
 
 export default function Practice() {
   const [facets, setFacets] = useState<Facets | null>(null);
-  const [subject, setSubject] = useState<string>("");
+  const [subjects, setSubjects] = useState<string[]>([]);
   const [mode, setMode] = useState<"practice" | "test">("practice");
   const [count, setCount] = useState(10);
   const [busy, setBusy] = useState(false);
@@ -30,15 +31,20 @@ export default function Practice() {
     void load();
   }, [load]);
 
+  const available = subjects.length ? (facets?.subjects ?? []).filter((s) => subjects.includes(s.value)).reduce((n, s) => n + s.count, 0) : (facets?.total ?? 200);
+  const max = Math.max(1, Math.min(200, available));
+  const n = Math.min(count, max);
+  const minutes = Math.max(1, Math.round(n * 0.8));
+
   async function start() {
     setBusy(true);
     setError("");
     try {
       const id = await startSession({
-        filters: subject ? { subject } : {},
-        count,
+        filters: subjects.length ? { subjects } : {},
+        count: n,
         mode,
-        ...(mode === "test" ? { durationMin: Math.max(1, Math.round(count * 0.8)), negativeMarking: 0.25, title: subject ? `${subject} test` : "Mock test" } : {}),
+        ...(mode === "test" ? { durationMin: minutes, negativeMarking: 0.25, title: subjects.length === 1 ? `${subjects[0]} test` : "Mock test" } : {}),
       });
       router.push(`/session/${id}`);
     } catch (e) {
@@ -53,38 +59,32 @@ export default function Practice() {
       <Title>Practice</Title>
       {error ? <ErrorBox message={error} onRetry={load} /> : null}
 
-      <Card>
-        <Txt weight="700">Subject</Txt>
-        <Wrap>
-          <Chip label={`All${facets ? ` (${facets.total})` : ""}`} on={subject === ""} onPress={() => setSubject("")} />
-          {facets?.subjects.map((s) => (
-            <Chip key={s.value} label={`${s.value} (${s.count})`} on={subject === s.value} onPress={() => setSubject(s.value)} />
-          ))}
-        </Wrap>
-      </Card>
-
-      <Card>
-        <Txt weight="700">Style</Txt>
-        <Wrap>
-          <Chip label="Practice (see answers as you go)" on={mode === "practice"} onPress={() => setMode("practice")} />
-          <Chip label="Timed test" on={mode === "test"} onPress={() => setMode("test")} />
-        </Wrap>
-        <Txt weight="700" style={{ marginTop: 8 }}>
-          Questions
+      <Card style={{ gap: 10 }}>
+        <Txt size={20} weight="700">
+          Subjects
         </Txt>
-        <Wrap>
-          {[10, 20, 30, 50].map((n) => (
-            <Chip key={n} label={String(n)} on={count === n} onPress={() => setCount(n)} />
-          ))}
-        </Wrap>
-        {mode === "test" && (
-          <Txt size={13} color="muted">
-            {Math.max(1, Math.round(count * 0.8))} minutes, 0.25 marks off for each wrong answer.
-          </Txt>
-        )}
+        <SubjectPicker subjects={facets?.subjects ?? []} total={facets?.total ?? 0} value={subjects} onChange={setSubjects} />
+        <Txt size={20} weight="700" style={{ marginTop: 10 }}>
+          How many questions
+        </Txt>
+        <CountPicker value={n} max={max} onChange={setCount} />
+        <Txt color="muted" style={{ textAlign: "center" }}>
+          Any number from 1 to {max}
+        </Txt>
       </Card>
 
-      <Button label={mode === "test" ? "Start test" : "Start practice"} busy={busy} onPress={start} disabled={facets?.total === 0} />
+      <Card style={{ gap: 10 }}>
+        <Txt size={20} weight="700">
+          Style
+        </Txt>
+        <Row>
+          <Chip label="Practice" on={mode === "practice"} onPress={() => setMode("practice")} />
+          <Chip label="Timed test" on={mode === "test"} onPress={() => setMode("test")} />
+        </Row>
+        <Txt color="muted">{mode === "practice" ? "You see the answer after each question." : `${minutes} ${minutes === 1 ? "minute" : "minutes"}, with 0.25 marks off for each wrong answer.`}</Txt>
+      </Card>
+
+      <Button label={mode === "test" ? `Start test (${n})` : `Practise ${n} ${n === 1 ? "question" : "questions"}`} busy={busy} onPress={start} disabled={facets?.total === 0} />
       {facets?.total === 0 && <Txt color="muted">You have no questions yet. Add a PDF, Excel or CSV file from the Home tab.</Txt>}
     </Screen>
   );

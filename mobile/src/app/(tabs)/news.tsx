@@ -130,7 +130,7 @@ export default function News() {
       </Row>
 
       <Card>
-        <Txt size={13} color="muted">
+        <Txt size={14} color="muted">
           The AI agent reads the latest newspapers, writes study notes and makes questions. Each fetch uses one AI use, and is free if repeated soon.
         </Txt>
         <Row>
@@ -150,19 +150,19 @@ export default function News() {
 
       {groups.map((g) => (
         <View key={g.day} style={{ gap: 8 }}>
-          <Txt weight="700" size={16}>
+          <Txt weight="700" size={22}>
             {dayLabel(g.day)}
           </Txt>
           {g.list.map((n, i) => (
             <Reveal key={n.id} index={i}><Tappable onPress={() => (tap(), router.push(`/news/${n.id}`))} accessibilityRole="button" accessibilityLabel={n.title}>
               <Card>
-                <Txt size={12} color="brand" weight="700">
+                <Txt size={14} color="brand" weight="700">
                   {n.category}
                 </Txt>
-                <Txt weight="700" size={17}>
+                <Txt weight="700" size={19}>
                   {n.title}
                 </Txt>
-                <Txt size={14} color="muted" numberOfLines={3}>
+                <Txt size={15} color="muted" numberOfLines={3}>
                   {n.summary}
                 </Txt>
                 {n.questions > 0 && (

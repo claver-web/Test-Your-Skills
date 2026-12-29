@@ -41,7 +41,7 @@ const TEMPLATE = [
   'Economy,Which institution issues the Indian rupee?,SBI,Finance Ministry,RBI,NITI Aayog,C,The RBI issues currency notes (the Finance Ministry mints coins).,Banking',
 ].join("\n");
 
-const field = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand";
+const field = "w-full rounded-md border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand";
 
 export function UploadForm({ hasKey, pending = [], userId }: { hasKey: boolean; pending?: JobInfo[]; userId: string }) {
   const router = useRouter();
@@ -67,7 +67,7 @@ export function UploadForm({ hasKey, pending = [], userId }: { hasKey: boolean; 
     if (/\.xls$/i.test(f.name)) return setError("Older .xls files are not supported. In Excel, choose Save As and pick .xlsx or .csv.");
     if (!/\.pdf$/i.test(f.name) && !isSheet(f.name)) return setError("Please choose a PDF, Excel (.xlsx) or CSV file.");
     if (isSheet(f.name) && f.size > 15 * 1024 * 1024) return setError("That file is larger than 15 MB. Please split it.");
-    if (f.size > 1024 * 1024 * 1024) return setError("That PDF is larger than 1 GB. Please split it into parts.");
+    if (f.size > 100 * 1024 * 1024) return setError("That PDF is larger than 100 MB. Please split it into parts.");
     setFile(f);
   }
 
@@ -222,7 +222,7 @@ export function UploadForm({ hasKey, pending = [], userId }: { hasKey: boolean; 
           ) : (
             <>
               <p className="text-lg font-bold">Drop a PDF, Excel or CSV file here, or tap to choose one</p>
-              <p className="mt-1 text-sm text-muted">Question papers, mock tests or MCQ books (PDF up to 1 GB), or a spreadsheet of questions</p>
+              <p className="mt-1 text-sm text-muted">Question papers, mock tests or MCQ books (PDF up to 100 MB), or a spreadsheet of questions</p>
             </>
           )}
         </div>

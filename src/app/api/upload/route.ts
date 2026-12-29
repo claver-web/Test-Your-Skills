@@ -4,11 +4,11 @@ import { currentUser } from "@/lib/user";
 import { runAs } from "@/lib/scope";
 import { initializePersistence, flushPersistence } from "@/lib/persistence";
 import { requireDatabase } from "@/lib/data-dir";
+import { MAX_PDF_BYTES, uploadRefusal } from "@/lib/upload-jobs";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BYTES = 1024 * 1024 * 1024;
 const clientData = z.object({
   name: z.string().min(1).max(200).regex(/\.pdf$/i, "Only PDF files are supported."),
   exam: z.string().max(80).optional(),
@@ -44,6 +44,8 @@ export async function POST(request: Request) {
             if (!parsed.success || !pathname.startsWith(`${user.id}/`) || !pathname.toLowerCase().endsWith(".pdf")) {
               throw new Error("Invalid PDF upload metadata.");
             }
+            const refused = await uploadRefusal();
+            if (refused) throw new Error(refused);
             await requireDatabase().blobUpload.create({
               data: {
                 pathname,
@@ -58,7 +60,7 @@ export async function POST(request: Request) {
             });
             return {
               allowedContentTypes: ["application/pdf"],
-              maximumSizeInBytes: MAX_BYTES,
+              maximumSizeInBytes: MAX_PDF_BYTES,
               addRandomSuffix: false,
               allowOverwrite: false,
               tokenPayload: JSON.stringify({ userId: user.id }),

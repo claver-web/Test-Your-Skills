@@ -66,11 +66,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback(async () => {
     // The phone's browser handles Google sign-in on the server and comes back to the app with a one-time code.
     const back = Linking.createURL("auth");
-    const result = await WebBrowser.openAuthSessionAsync(`${API_URL}/mobile-login?redirect=${encodeURIComponent(back)}`, back);
+    // The verifier never leaves the app until the end, so a code caught by another app is useless.
+    const { verifier, challenge } = await api<{ verifier: string; challenge: string }>("/api/mobile/start", { body: {} });
+    const result = await WebBrowser.openAuthSessionAsync(`${API_URL}/mobile-login?redirect=${encodeURIComponent(back)}&challenge=${challenge}`, back);
     if (result.type !== "success") throw new Error("Sign-in was cancelled.");
     const code = Linking.parse(result.url).queryParams?.code;
     if (typeof code !== "string") throw new Error("Sign-in did not finish. Please try again.");
-    const r = await api<{ token: string; user: Me }>("/api/mobile/exchange", { body: { code } });
+    const r = await api<{ token: string; user: Me }>("/api/mobile/exchange", { body: { code, verifier } });
     await SecureStore.setItemAsync(KEY, r.token);
     setToken(r.token);
     setUser(r.user);

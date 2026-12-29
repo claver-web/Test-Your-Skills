@@ -1,6 +1,7 @@
-import { FREE_AI_PER_MONTH, PRICES, PRO_AI_PER_MONTH, PlanLimitError, type PriceId } from "./plans";
+import { FREE_AI_PER_MONTH, PRICES, PRO_AI_PER_MONTH, PlanLimitError, SITE_AI_PER_DAY, type PriceId } from "./plans";
 import { currentUserId } from "./scope";
 import { requireDatabase } from "./data-dir";
+import { DAY, hit } from "./limits";
 
 export interface Account {
   id: string;
@@ -112,6 +113,7 @@ export async function consumeAi(): Promise<void> {
     const account = toAccount(row);
     const status = aiStatus(account);
     if (status.left <= 0) throw new PlanLimitError(status.pro, status.limit);
+    if (attempt === 0 && !(await hit("ai-site", SITE_AI_PER_DAY, DAY))) throw new Error("The AI is very busy today. Please try again tomorrow.");
     const used = row.usageMonth === thisMonth ? row.usageUsed : 0;
     const result = await prisma.account.updateMany({
       where: { id, usageMonth: row.usageMonth, usageUsed: row.usageUsed },

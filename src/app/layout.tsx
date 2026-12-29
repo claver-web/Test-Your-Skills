@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Bricolage_Grotesque, Source_Serif_4 } from "next/font/google";
+import { Baloo_2, Mukta } from "next/font/google";
 import "./globals.css";
 
-const ui = Bricolage_Grotesque({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
-const read = Source_Serif_4({ subsets: ["latin"], variable: "--font-read", display: "swap" });
+// Both families are from Ek Type and carry Devanagari, so Hindi papers match the rest of the app.
+const head = Baloo_2({ subsets: ["latin"], variable: "--font-head", display: "swap" });
+const ui = Mukta({ subsets: ["latin"], weight: ["400", "500", "600", "700"], variable: "--font-ui", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "ExamPrep AI", template: "%s | ExamPrep AI" },
@@ -15,7 +16,7 @@ const themeScript = `try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${ui.variable} ${read.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${head.variable} ${ui.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>

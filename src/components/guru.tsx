@@ -1,6 +1,8 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { usePathname } from "next/navigation";
+import { Bubble } from "./bubble";
 import { createContext, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 
 export interface Ctx {
@@ -28,6 +30,8 @@ const ChatPanel = dynamic(() => import("./guru-panel"), { ssr: false });
 
 export function GuruProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  // Exam pages have no mentor on hand, and its button would cover the test options.
+  const exam = usePathname().startsWith("/mock");
   const [ctx, setCtxState] = useState<Ctx | undefined>();
   const [pending, setPending] = useState<{ prompt: string; ctx?: Ctx; n: number } | null>(null);
   const counter = useRef(0);
@@ -51,13 +55,12 @@ export function GuruProvider({ children }: { children: ReactNode }) {
       {children}
       <button
         type="button"
+        hidden={exam}
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Close Guru chat" : "Ask Guru, your AI mentor"}
-        className="fixed bottom-20 right-4 z-40 flex h-14 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-brand-fg shadow-lg transition hover:scale-[1.03] md:bottom-6 md:right-6"
+        className="fixed bottom-24 right-4 z-40 flex items-center gap-2.5 [&[hidden]]:hidden rounded-full bg-ink p-1.5 text-base font-bold text-surface transition-transform hover:-rotate-2 active:scale-95 sm:pr-5 md:bottom-6 md:right-6"
       >
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-          <path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.6A8 8 0 1121 12z" />
-        </svg>
+        <Bubble letter="G" state="on" size="3rem" className="[--c:var(--hi)] [--on-c:#10233f]" />
         <span className="hidden sm:inline">Ask Guru</span>
       </button>
 

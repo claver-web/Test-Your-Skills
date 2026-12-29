@@ -118,11 +118,11 @@ export default function ChatPanel({
         <div
           role="dialog"
           aria-label="Guru AI mentor chat"
-          className="fixed inset-x-2 bottom-36 top-16 z-50 flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl sm:inset-x-auto sm:right-6 sm:w-[420px] md:bottom-24 md:top-auto md:h-[600px] md:max-h-[calc(100vh-7rem)]"
+          className="pop-in fixed inset-x-2 bottom-44 top-16 z-50 flex flex-col overflow-hidden origin-bottom-right rounded-2xl border-2 border-line bg-surface shadow-2xl sm:inset-x-auto sm:right-6 sm:w-[420px] md:bottom-24 md:top-auto md:h-[600px] md:max-h-[calc(100vh-7rem)]"
         >
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
-              <div className="font-semibold">Guru · AI mentor</div>
+              <div className="font-display text-xl font-bold leading-tight">Guru, your AI mentor</div>
               <div className="text-xs text-muted">Doubts, explanations, plans, quizzes</div>
             </div>
             <div className="flex items-center gap-1">
@@ -149,7 +149,7 @@ export default function ChatPanel({
                 </p>
                 <div className="flex flex-col gap-2">
                   {SUGGESTIONS.map((s) => (
-                    <button key={s} onClick={() => send(s)} className="rounded-xl border border-line px-3 py-2 text-left text-sm hover:bg-surface-2">
+                    <button key={s} onClick={() => send(s)} className="rounded-xl border-2 border-line px-3 py-2 text-left text-[15px] hover:bg-surface-2">
                       {s}
                     </button>
                   ))}
@@ -158,10 +158,10 @@ export default function ChatPanel({
             )}
             {msgs.map((m, i) => (
               <div key={i} className={cx("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                <div className={cx("max-w-[92%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed", m.role === "user" ? "bg-brand text-brand-fg" : "bg-surface-2")}>
+                <div className={cx("max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed", m.role === "user" ? "bg-brand text-brand-fg" : "bg-surface-2")}>
                   {m.role === "assistant" ? (
                     <div className="prose-chat">
-                      {m.content ? <ReactMarkdown remarkPlugins={[remarkGfm]}>{m.content}</ReactMarkdown> : busy && i === msgs.length - 1 ? <span className="text-muted">{status || "Thinking…"}</span> : null}
+                      {m.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={["img"]}>{m.content}</ReactMarkdown> : busy && i === msgs.length - 1 ? <span className="text-muted">{status || "Thinking…"}</span> : null}
                       {m.links?.map((l) => (
                         <Link key={l.href} href={l.href} onClick={() => setOpen(false)} className={button("primary", "mt-2 w-full text-center")}>
                           {l.label}
@@ -197,7 +197,7 @@ export default function ChatPanel({
               rows={1}
               placeholder="Ask a doubt…"
               aria-label="Message Guru"
-              className="max-h-32 min-h-[40px] flex-1 resize-none rounded-xl border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand"
+              className="max-h-32 min-h-[40px] flex-1 resize-none rounded-xl border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand"
             />
             {busy ? (
               <button type="button" className={button("secondary")} onClick={() => abortRef.current?.abort()}>

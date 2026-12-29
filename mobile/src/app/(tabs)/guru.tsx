@@ -4,10 +4,10 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Md } from "@/components/md";
 import { Reveal, TypingDots } from "@/components/motion";
-import { Button, Row, Txt } from "@/components/ui";
+import { Bubble, Button, Row, Txt } from "@/components/ui";
 import { ApiError, streamNdjson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
+import { BODY, useTheme } from "@/lib/theme";
 
 interface Msg {
   role: "user" | "assistant";
@@ -72,13 +72,14 @@ export default function Guru() {
 
   return (
     <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: t.border, backgroundColor: t.surface }}>
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: t.surface }}>
         <Row style={{ justifyContent: "space-between" }}>
-          <View>
-            <Txt size={20} weight="800">
+          <Bubble letter="G" state="on" fill={t.hi} size={48} delay={0} />
+          <View style={{ flex: 1 }}>
+            <Txt size={24} weight="800">
               Guru
             </Txt>
-            <Txt size={12} color="muted">
+            <Txt size={14} color="muted">
               Your AI mentor for doubts, plans and quizzes
             </Txt>
           </View>
@@ -91,7 +92,7 @@ export default function Guru() {
           <View style={{ gap: 10 }}>
             <Txt color="muted">Hi! I can explain any concept, review your performance and build quizzes from your questions.</Txt>
             {SUGGESTIONS.map((s) => (
-              <Pressable key={s} onPress={() => void send(s)} style={{ borderWidth: 1, borderColor: t.border, borderRadius: 14, padding: 12, backgroundColor: t.surface }}>
+              <Pressable key={s} onPress={() => void send(s)} style={{ borderWidth: 1.5, borderColor: t.border, borderRadius: 18, padding: 14, backgroundColor: t.surface }}>
                 <Txt>{s}</Txt>
               </Pressable>
             ))}
@@ -99,9 +100,9 @@ export default function Guru() {
         )}
         {msgs.map((m, i) => (
           <Reveal key={i} style={{ alignItems: m.role === "user" ? "flex-end" : "flex-start" }}>
-            <View style={{ maxWidth: "92%", borderRadius: 18, padding: 12, gap: 8, backgroundColor: m.role === "user" ? t.text : t.surface, borderWidth: m.role === "user" ? 0 : 1, borderColor: t.border }}>
+            <View style={{ maxWidth: "92%", borderRadius: 18, padding: 12, gap: 8, backgroundColor: m.role === "user" ? t.brand : t.surface, borderWidth: m.role === "user" ? 0 : 1, borderColor: t.border }}>
               {m.role === "user" ? (
-                <Txt style={{ color: t.surface }}>{m.content}</Txt>
+                <Txt style={{ color: t.brandFg }}>{m.content}</Txt>
               ) : m.content ? (
                 <Md text={m.content} />
               ) : busy && i === msgs.length - 1 ? (
@@ -116,7 +117,7 @@ export default function Guru() {
         {busy && status && msgs[msgs.length - 1]?.content ? <Txt size={12} color="muted">{status}</Txt> : null}
       </ScrollView>
 
-      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end", padding: 12, borderTopWidth: 1, borderTopColor: t.border, backgroundColor: t.surface }}>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end", padding: 12, backgroundColor: t.surface }}>
         <TextInput
           value={input}
           onChangeText={setInput}
@@ -124,7 +125,7 @@ export default function Guru() {
           placeholderTextColor={t.muted}
           multiline
           accessibilityLabel="Message Guru"
-          style={{ flex: 1, maxHeight: 120, minHeight: 44, borderWidth: 1, borderColor: t.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, color: t.text, backgroundColor: t.bg, fontSize: 16 }}
+          style={{ flex: 1, maxHeight: 120, minHeight: 44, borderWidth: 1.5, borderColor: t.border, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 11, color: t.text, backgroundColor: t.bg, fontSize: 17, fontFamily: BODY }}
         />
         <View style={{ width: 84 }}>
           <Button label="Send" onPress={() => void send(input)} disabled={!input.trim() || busy} />

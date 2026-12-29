@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionView } from "@/lib/session-view";
+import { Bubble, Burst, Marks } from "./bubble";
 import { useGuru } from "./guru";
 import { QuestionMeta } from "./question-card";
 import { Badge, Card, Stat, button, cx, fmtTime } from "./ui";
@@ -36,6 +37,7 @@ function Live({ view }: { view: SessionView }) {
   const [error, setError] = useState("");
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [ending, setEnding] = useState(false);
+  const [fresh, setFresh] = useState<string | null>(null); // question answered just now, so only that one celebrates
 
   // Timers. Use the server clock offset so a wrong device clock cannot cheat or break the countdown.
   const skew = useRef(view.serverNow - Date.now());
@@ -59,6 +61,7 @@ function Live({ view }: { view: SessionView }) {
       enteredAt.current = Date.now();
       setIdx(Math.min(questions.length - 1, Math.max(0, n)));
       setError("");
+      setFresh(null);
     },
     [idx, questions, timeOn],
   );
@@ -99,6 +102,7 @@ function Live({ view }: { view: SessionView }) {
       if (!isTest && reveals[q.id]) return; // locked after feedback
       const prev = picked[q.id];
       setPicked((p) => ({ ...p, [q.id]: i }));
+      setFresh(q.id);
       if (!(await save(q.id, i, flags[q.id]))) setPicked((p) => ({ ...p, [q.id]: prev ?? null }));
     },
     [q, saving, isTest, reveals, picked, save, flags],
@@ -145,12 +149,12 @@ function Live({ view }: { view: SessionView }) {
 
   const status = (id: string, i: number) => {
     const a = picked[id];
-    const base = "grid h-9 w-9 place-items-center rounded-lg border text-sm font-medium transition";
+    const base = "grid h-10 w-10 place-items-center rounded-full border-2 font-display text-[15px] font-bold transition";
     if (i === idx) return cx(base, "border-brand bg-brand text-brand-fg");
     if (flags[id]) return cx(base, "border-warn bg-warn-soft text-warn");
     if (!isTest && reveals[id]) return cx(base, picked[id] === reveals[id].answerIndex ? "border-good bg-good-soft text-good" : "border-bad bg-bad-soft text-bad");
     if (a != null) return cx(base, "border-brand/50 bg-brand-soft text-brand");
-    return cx(base, "border-line hover:bg-surface-2");
+    return cx(base, "border-line hover:border-brand");
   };
 
   return (
@@ -161,11 +165,11 @@ function Live({ view }: { view: SessionView }) {
             <Badge tone={isTest ? "warn" : "brand"}>{isTest ? "Timed test" : "Practice"}</Badge>
             {isTest && session.negativeMarking > 0 && <Badge>−{session.negativeMarking} per wrong</Badge>}
           </div>
-          <h1 className="mt-1 truncate text-xl font-semibold">{session.title}</h1>
+          <h1 className="mt-1 truncate text-2xl font-bold">{session.title}</h1>
         </div>
         <div className="flex items-center gap-3">
           {remaining !== null && (
-            <div className={cx("rounded-xl border px-3 py-1.5 font-mono text-lg tabular-nums", urgent ? "border-bad bg-bad-soft text-bad" : "border-line bg-surface")} role="timer" aria-label="Time remaining">
+            <div className={cx("rounded-full border-2 px-4 py-1 font-display text-xl font-bold tabular-nums", urgent ? "animate-pulse border-bad bg-bad-soft text-bad" : "border-line bg-surface")} role="timer" aria-label="Time remaining">
               {String(Math.floor(remaining / 60)).padStart(2, "0")}:{String(remaining % 60).padStart(2, "0")}
             </div>
           )}
@@ -175,11 +179,9 @@ function Live({ view }: { view: SessionView }) {
         </div>
       </div>
 
-      <div className="mb-4 h-1.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answered}>
-        <div className="h-full bg-brand transition-all" style={{ width: `${(answered / questions.length) * 100}%` }} />
-      </div>
+      <Marks total={questions.length} done={answered} label="Questions answered" className="mb-5" />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_220px]">
+      <div className="grid gap-5 lg:grid-cols-[1fr_252px]">
         <Card className="p-5 sm:p-7">
           <div className="mb-3 flex items-start justify-between gap-3">
             <div className="text-sm text-muted">
@@ -217,9 +219,9 @@ function Live({ view }: { view: SessionView }) {
           </div>
           {!isTest && <QuestionMeta q={q} />}
 
-          <p className="read mt-4 whitespace-pre-line text-xl font-medium">{q.text}</p>
+          <p className="read mt-4 whitespace-pre-line text-2xl font-semibold leading-snug">{q.text}</p>
 
-          <ul className="mt-5 space-y-2.5" role="radiogroup" aria-label="Options">
+          <ul className="mt-6 space-y-3" role="radiogroup" aria-label="Options" data-fresh={fresh === q.id || undefined}>
             {q.options.map((o, i) => {
               const isSel = sel === i;
               const isCorrect = !!rev && i === rev.answerIndex;
@@ -232,13 +234,11 @@ function Live({ view }: { view: SessionView }) {
                     aria-checked={isSel}
                     disabled={!isTest && !!rev}
                     onClick={() => (isTest && isSel ? (setPicked((p) => ({ ...p, [q.id]: null })), save(q.id, null, flags[q.id])) : choose(i))}
-                    className={cx(
-                      "flex w-full items-start gap-3 rounded-xl border px-4 py-3 text-left text-base transition",
-                      isCorrect ? "border-good bg-good-soft" : isWrong ? "border-bad bg-bad-soft" : isSel ? "border-ink bg-surface-2" : "border-line hover:bg-surface-2 disabled:hover:bg-transparent",
-                    )}
+                    data-verdict={isCorrect ? "right" : isWrong ? "wrong" : isSel ? "on" : undefined}
+                    className="answer flex w-full items-start gap-4 rounded-2xl p-3 text-left"
                   >
-                    <span className="bubble mt-0.5" data-state={isCorrect ? "right" : isWrong ? "wrong" : isSel ? "on" : undefined}>{L(i)}</span>
-                    <span className="font-serif text-[17px] leading-relaxed">{o}</span>
+                    <Bubble letter={L(i)} state={isCorrect ? "right" : isWrong ? "wrong" : isSel ? "on" : undefined} size="2.75rem" burst={isCorrect && isSel && fresh === q.id} />
+                    <span className="self-center text-lg leading-snug">{o}</span>
                   </button>
                 </li>
               );
@@ -246,9 +246,9 @@ function Live({ view }: { view: SessionView }) {
           </ul>
 
           {rev && !isTest && (
-            <div className="mt-5 rounded-xl bg-surface-2 p-4 leading-relaxed" aria-live="polite">
-              <p className="font-semibold">{sel === rev.answerIndex ? <span className="text-good">✓ Correct</span> : <span className="text-bad">✗ Incorrect · the answer is {L(rev.answerIndex)}</span>}</p>
-              {rev.explanation && <p className="mt-2 whitespace-pre-line text-[15px] text-muted">{rev.explanation}</p>}
+            <div className={cx("pop-in mt-5 rounded-2xl p-5 leading-relaxed", sel === rev.answerIndex ? "bg-good-soft" : "bg-bad-soft")} aria-live="polite">
+              <p className="font-display text-xl font-bold">{sel === rev.answerIndex ? <span className="text-good">That’s right</span> : <span className="text-bad">Not this time. The answer is {L(rev.answerIndex)}.</span>}</p>
+              {rev.explanation && <p className="mt-2 whitespace-pre-line text-base">{rev.explanation}</p>}
               {!rev.answerFromSource && <p className="mt-2 text-xs text-warn">This answer was worked out by the AI or collected from the web, so verify it if it matters.</p>}
               <button
                 className={button("secondary", "mt-3")}
@@ -288,7 +288,7 @@ function Live({ view }: { view: SessionView }) {
 
         <aside className="lg:sticky lg:top-6 lg:self-start">
           <Card className="p-4">
-            <div className="mb-3 text-sm font-semibold">Questions</div>
+            <div className="mb-3 font-display text-lg font-bold">Questions</div>
             <div className="flex flex-wrap gap-1.5">
               {questions.map((x, i) => (
                 <button key={x.id} className={status(x.id, i)} onClick={() => goto(i)} aria-label={`Question ${i + 1}${picked[x.id] != null ? ", answered" : ""}${flags[x.id] ? ", marked" : ""}`}>
@@ -312,8 +312,8 @@ function Live({ view }: { view: SessionView }) {
 
       {confirmEnd && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Confirm end of session">
-          <div className="w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl">
-            <h2 className="text-lg font-semibold">{isTest ? "Submit the test?" : "End this session?"}</h2>
+          <div className="pop-in w-full max-w-sm rounded-2xl bg-surface p-6 shadow-xl">
+            <h2 className="text-2xl font-bold">{isTest ? "Submit the test?" : "End this session?"}</h2>
             <p className="mt-2 text-sm text-muted">
               You answered {answered} of {questions.length} questions.
               {answered < questions.length && ` ${questions.length - answered} unanswered ${isTest ? "will count as skipped." : "will not be recorded."}`}
@@ -323,7 +323,7 @@ function Live({ view }: { view: SessionView }) {
                 Keep going
               </button>
               <button className={button("primary")} onClick={finish} disabled={ending}>
-                {ending ? "Submitting…" : isTest ? "Submit" : "End & see results"}
+                {ending ? "Submitting…" : isTest ? "Submit" : "End and see results"}
               </button>
             </div>
           </div>
@@ -369,6 +369,7 @@ function Review({ view }: { view: SessionView }) {
     return [...m.entries()].map(([topic, v]) => ({ topic, ...v, acc: Math.round((v.c / v.n) * 100) })).sort((a, b) => a.acc - b.acc);
   }, [rows]);
 
+  const headline = session.exam ? `You scored ${result?.score ?? 0} of ${result?.total ?? 0}` : !attempted ? "Nothing answered this time" : accuracy === 100 ? "A perfect sheet" : accuracy >= 75 ? "That was strong" : accuracy >= 50 ? "Getting there" : "Good practice. Let’s fix these.";
   const shown = rows.filter((r) => filter === "all" || r.state === filter);
   const [retrying, setRetrying] = useState(false);
   const router = useRouter();
@@ -389,22 +390,77 @@ function Review({ view }: { view: SessionView }) {
     <div>
       <div className="mb-6">
         <Badge tone={isTest ? "warn" : "brand"}>{isTest ? "Test result" : "Session summary"}</Badge>
-        <h1 className="mt-1 text-2xl font-semibold">{session.title}</h1>
+        <h1 className="mt-2 text-4xl font-extrabold leading-none sm:text-5xl">{headline}</h1>
+        <p className="mt-2 text-[17px] text-muted">{session.title}</p>
       </div>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {isTest ? <Stat label="Score" value={`${result?.score ?? 0}`} hint={`out of ${questions.length}`} /> : <Stat label="Correct" value={`${correct}/${questions.length}`} />}
+      <Card className="relative mb-8">
+        <h2 className="mb-4 text-xl font-bold">Your sheet, marked</h2>
+        <ol className="flex flex-wrap gap-2.5">
+          {rows.map((r) => (
+            <li key={r.q.id}>
+              <a href={`#q${r.i + 1}`} onClick={() => setFilter("all")} aria-label={`Question ${r.i + 1}, ${r.state}`} className="block rounded-full">
+                <span className="bubble" data-state={r.state === "correct" ? "right" : r.state === "wrong" ? "wrong" : undefined} style={{ "--s": rows.length > 40 ? "2.25rem" : "3rem", "--i": Math.min(r.i, 40) * 1.6 } as React.CSSProperties}>
+                  {r.i + 1}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        {accuracy >= 60 && attempted > 0 && (
+          <span className="absolute right-12 top-10">
+            <Burst n={24} reach={9} />
+          </span>
+        )}
+      </Card>
+
+      <div className="mb-8 grid grid-cols-2 gap-x-6 gap-y-6 sm:grid-cols-4">
+        {isTest ? <Stat label="Score" value={`${result?.score ?? 0}`} hint={`out of ${result?.total ?? questions.length} marks`} /> : <Stat label="Correct" value={`${correct}/${questions.length}`} />}
         <Stat label="Accuracy" value={`${accuracy}%`} hint={`${attempted} attempted`} />
-        <Stat label="Wrong / skipped" value={`${rows.filter((r) => r.state === "wrong").length} / ${rows.filter((r) => r.state === "skipped").length}`} />
+        <Stat label={session.exam ? "Wrong / not attempted" : "Wrong / skipped"} value={`${rows.filter((r) => r.state === "wrong").length} / ${rows.filter((r) => r.state === "skipped").length}`} />
         <Stat label="Avg time" value={attempted ? fmtTime(Math.round((result?.time ?? 0) / Math.max(1, attempted))) : "–"} hint="per attempted question" />
       </div>
 
+      {(result?.sections.length ?? 0) > 1 && (
+        <Card className="mb-6">
+          <h2 className="mb-2 text-xl font-bold">Marks by section</h2>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[30rem] border-collapse text-left">
+              <thead className="border-b-2 border-line text-sm text-muted">
+                <tr>
+                  {["Section", "Right", "Wrong", "Not attempted", "Marks"].map((h, i) => (
+                    <th key={h} className={cx("py-2 font-semibold", i > 0 && "pl-3 text-right")}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="tabular-nums">
+                {result!.sections.map((x) => (
+                  <tr key={x.name} className="border-b border-line/70">
+                    <th scope="row" className="py-2.5 font-semibold">
+                      {x.name}
+                    </th>
+                    <td className="pl-3 text-right text-good">{x.correct}</td>
+                    <td className="pl-3 text-right text-bad">{x.wrong}</td>
+                    <td className="pl-3 text-right text-muted">{x.skipped}</td>
+                    <td className="pl-3 text-right font-bold">
+                      {x.score} of {x.total}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
+
       {byTopic.length > 0 && (
         <Card className="mb-6">
-          <h2 className="mb-3 font-semibold">Topic breakdown</h2>
+          <h2 className="mb-3 text-xl font-bold">Topic breakdown</h2>
           <ul className="grid gap-2 sm:grid-cols-2">
             {byTopic.map((t) => (
-              <li key={t.topic} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2 text-sm">
+              <li key={t.topic} className="flex items-center justify-between rounded-xl bg-surface-2 px-4 py-2.5">
                 <span className="truncate">{t.topic}</span>
                 <span className={cx("ml-3 shrink-0 font-medium tabular-nums", t.acc >= 70 ? "text-good" : t.acc >= 40 ? "text-warn" : "text-bad")}>
                   {t.c}/{t.n}
@@ -421,20 +477,20 @@ function Review({ view }: { view: SessionView }) {
             Practise my mistakes
           </button>
         )}
-        <Link href="/practice" className={button("secondary")}>
-          New session
+        <Link href={session.exam ? "/mock" : "/practice"} className={button("secondary")}>
+          {session.exam ? "Take another test" : "New session"}
         </Link>
         <Link href="/performance" className={button("secondary")}>
-          Full performance
+          See my progress
         </Link>
         <button className={button("secondary", "text-brand")} onClick={() => guru.ask(`I just finished "${session.title}" scoring ${correct}/${questions.length}. My weakest topics here: ${byTopic.slice(0, 3).map((t) => t.topic).join(", ") || "none"}. What should I do next?`)}>
-          ✨ Ask Guru what to do next
+          Ask Guru what to do next
         </button>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1" role="tablist">
+      <div className="mb-4 inline-flex flex-wrap gap-1 rounded-3xl bg-surface p-1.5" role="tablist">
         {(["all", "wrong", "skipped", "correct"] as const).map((f) => (
-          <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={cx("rounded-lg px-3 py-1.5 text-sm font-medium capitalize", filter === f ? "bg-brand text-brand-fg" : "text-muted hover:bg-surface-2")}>
+          <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={cx("rounded-full px-4 py-1.5 text-[15px] font-semibold capitalize", filter === f ? "bg-brand text-brand-fg" : "text-muted hover:bg-surface-2")}>
             {f} ({f === "all" ? rows.length : rows.filter((r) => r.state === f).length})
           </button>
         ))}
@@ -442,7 +498,7 @@ function Review({ view }: { view: SessionView }) {
 
       <div className="space-y-4">
         {shown.map(({ q, i, sel, state, time }) => (
-          <article key={q.id} className="rounded-2xl border border-line bg-surface p-5">
+          <article key={q.id} id={`q${i + 1}`} className="scroll-mt-6 rounded-2xl bg-surface p-5 sm:p-6">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <QuestionMeta q={q} />
               <div className="flex items-center gap-2 text-xs text-muted">
@@ -450,7 +506,7 @@ function Review({ view }: { view: SessionView }) {
                 {time > 0 && <span>{fmtTime(time)}</span>}
               </div>
             </div>
-            <p className="whitespace-pre-line font-medium leading-relaxed">
+            <p className="read whitespace-pre-line text-lg font-semibold">
               <span className="mr-2 text-muted">{i + 1}.</span>
               {q.text}
             </p>
@@ -459,18 +515,18 @@ function Review({ view }: { view: SessionView }) {
                 const right = k === q.reveal?.answerIndex;
                 const mine = k === sel;
                 return (
-                  <li key={k} className={cx("flex gap-3 rounded-lg border px-3 py-2 text-[15px]", right ? "border-good bg-good-soft" : mine ? "border-bad bg-bad-soft" : "border-transparent")}>
+                  <li key={k} className={cx("flex gap-3 rounded-xl border-2 px-3 py-2", right ? "border-good bg-good-soft" : mine ? "border-bad bg-bad-soft" : "border-transparent")}>
                     <span className="font-semibold text-muted">{L(k)}.</span>
                     <span>
                       {o}
-                      {right && <b className="ml-2 text-good">✓ correct</b>}
+                      {right && <b className="ml-2 text-good">correct answer</b>}
                       {mine && !right && <b className="ml-2 text-bad">your answer</b>}
                     </span>
                   </li>
                 );
               })}
             </ul>
-            {q.reveal?.explanation && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 p-3 text-sm leading-relaxed text-muted">{q.reveal.explanation}</p>}
+            {q.reveal?.explanation && <p className="mt-3 whitespace-pre-line rounded-xl bg-surface-2 p-4 leading-relaxed">{q.reveal.explanation}</p>}
             <button className="mt-3 text-sm font-medium text-brand hover:underline" onClick={() => guru.ask("Explain this question simply and why the other options are wrong.", { questionId: q.id, sessionId: session.id })}>
               Explain this
             </button>

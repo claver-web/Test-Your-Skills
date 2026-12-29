@@ -9,6 +9,8 @@ import type { Question } from "./types";
 
 export const MAX_SHEET_BYTES = 15 * 1024 * 1024;
 const MAX_ROWS = 20000;
+/** Excel itself stops at 16,384 columns; a question sheet needs a handful. */
+const MAX_COLS = 200;
 
 // ───────────────────────────── CSV ─────────────────────────────
 
@@ -52,6 +54,15 @@ export function parseCsv(text: string): string[][] {
 
 // ───────────────────────────── XLSX ─────────────────────────────
 
+const TOO_LARGE = "This Excel file is too large to read.";
+function inflate(raw: Buffer, limit: number): Buffer {
+  try {
+    return zlib.inflateRawSync(raw, { maxOutputLength: limit });
+  } catch (e) {
+    throw new Error((e as NodeJS.ErrnoException).code === "ERR_BUFFER_TOO_LARGE" ? TOO_LARGE : "This Excel file is damaged.");
+  }
+}
+
 /** Read the files inside a zip held in memory. Only stored and deflate entries (what Excel writes). */
 function unzip(buf: Buffer): Map<string, Buffer> {
   let eocd = -1;
@@ -78,11 +89,12 @@ function unzip(buf: Buffer): Map<string, Buffer> {
     const name = buf.toString("utf8", p + 46, p + 46 + nameLen);
     p += 46 + nameLen + extraLen + commentLen;
     if (!/^xl\/(workbook\.xml|_rels\/workbook\.xml\.rels|sharedStrings\.xml|worksheets\/[^/]+\.xml)$/.test(name)) continue;
-    budget -= usize;
-    if (budget < 0) throw new Error("This Excel file is too large to read.");
+    if (usize > budget) throw new Error(TOO_LARGE);
     const start = local + 30 + buf.readUInt16LE(local + 26) + buf.readUInt16LE(local + 28);
     const raw = buf.subarray(start, start + csize);
-    out.set(name, method === 0 ? Buffer.from(raw) : zlib.inflateRawSync(raw));
+    out.set(name, method === 0 ? Buffer.from(raw) : inflate(raw, budget));
+    budget -= out.get(name)!.length; // the real size: the one written in the file can be a lie
+    if (budget <= 0) throw new Error(TOO_LARGE);
   }
   return out;
 }
@@ -118,7 +130,7 @@ export function parseXlsx(buf: Buffer): string[][] {
   const rid = wb.match(/<sheet\b[^>]*\br:id="([^"]+)"/)?.[1];
   if (rid) {
     for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-      if (new RegExp(`\\bId="${rid}"`).test(m[0])) {
+      if (m[0].match(/\bId="([^"]*)"/)?.[1] === rid) {
         const target = m[0].match(/\bTarget="([^"]+)"/)?.[1];
         if (target) sheetPath = target.startsWith("/") ? target.slice(1) : "xl/" + target.replace(/^\.\//, "");
       }
@@ -142,6 +154,7 @@ export function parseXlsx(buf: Buffer): string[][] {
       else if (type === "inlineStr") val = textOf(body);
       else if (v !== undefined) val = unxml(v);
       const at = ref ? colIndex(ref) : row.length;
+      if (at >= MAX_COLS) continue;
       while (row.length < at) row.push("");
       row[at] = val;
     }

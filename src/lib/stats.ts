@@ -1,3 +1,4 @@
+import { marksAt, totalMarks } from "./marks";
 import type { DB } from "./types";
 import { visibleQuestions } from "./db";
 
@@ -34,6 +35,8 @@ export interface Stats {
     title: string;
     mode: string;
     score: number;
+    /** Set for mock tests. */
+    exam?: string;
     total: number;
     at: string;
     finished: boolean;
@@ -131,21 +134,22 @@ export function computeStats(db: DB): Stats {
     .map((s) => {
       let score = 0;
       let right = 0;
-      for (const id of s.questionIds) {
+      for (const [i, id] of s.questionIds.entries()) {
         const q = qById.get(id);
         const a = s.answers[id];
         if (!q || !a || a.selected === null || a.selected === undefined) continue;
         if (a.selected === q.answerIndex) {
           right++;
-          score += 1;
-        } else score -= s.negativeMarking;
+          score += marksAt(s, i).marks;
+        } else score -= marksAt(s, i).negative;
       }
       return {
         id: s.id,
         title: s.title,
         mode: s.mode,
         score: s.mode === "test" ? Math.round(score * 100) / 100 : right,
-        total: s.questionIds.length,
+        total: s.mode === "test" ? totalMarks(s) : s.questionIds.length,
+        exam: s.exam,
         at: s.createdAt,
         finished: !!s.finishedAt,
       };
