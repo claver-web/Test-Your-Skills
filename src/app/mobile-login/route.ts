@@ -22,6 +22,6 @@ export async function GET(req: Request) {
     return NextResponse.redirect(back);
   }
   const to = new URL(redirect);
-  to.searchParams.set("code", issueCode(account.id));
+  to.searchParams.set("code", await issueCode(account.id));
   return NextResponse.redirect(to.toString());
 }

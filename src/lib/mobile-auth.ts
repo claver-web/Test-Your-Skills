@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { aiStatus, getAccount, isAdmin, type Account } from "./accounts";
+import { requireDatabase } from "./data-dir";
 
 /**
  * Sign-in for the mobile app. The phone opens the normal Google sign-in in a browser, and this server hands the
@@ -41,32 +42,40 @@ export function verifyToken(token: string): string | null {
   }
 }
 
-// One-time codes: kept in memory for a minute, usable once.
-const g = globalThis as unknown as { __mobileCodes?: Map<string, { userId: string; exp: number }> };
-const codes = (g.__mobileCodes ??= new Map());
+// One-time codes live in PostgreSQL, because the request that swaps a code may reach a different server instance than
+// the one that made it. Only a hash is stored, so reading the table does not reveal a usable code.
+const CODE_MS = 60_000;
+const CODE_PREFIX = "mobile-code:";
+const codeKey = (code: string) => CODE_PREFIX + crypto.createHash("sha256").update(code).digest("hex");
 
-export function issueCode(userId: string): string {
-  const now = Date.now();
-  for (const [k, v] of codes) if (v.exp < now) codes.delete(k);
+export async function issueCode(userId: string): Promise<string> {
+  const { appState } = requireDatabase();
+  await appState.deleteMany({ where: { key: { startsWith: CODE_PREFIX }, updatedAt: { lt: new Date(Date.now() - CODE_MS) } } });
   const code = crypto.randomBytes(32).toString("base64url");
-  codes.set(code, { userId, exp: now + 60_000 });
+  await appState.create({ data: { key: codeKey(code), value: { userId, exp: Date.now() + CODE_MS } } });
   return code;
 }
 
-export function takeCode(code: string): string | null {
-  const hit = codes.get(code);
-  codes.delete(code);
-  return hit && hit.exp >= Date.now() ? hit.userId : null;
+export async function takeCode(code: string): Promise<string | null> {
+  const { appState } = requireDatabase();
+  const key = codeKey(code);
+  const row = await appState.findUnique({ where: { key } });
+  if (!row) return null;
+  // Deleting is what claims the code: if two requests race, only one of them deletes the row.
+  if ((await appState.deleteMany({ where: { key } })).count !== 1) return null;
+  const { userId, exp } = row.value as { userId: string; exp: number };
+  return exp >= Date.now() ? userId : null;
 }
 
 /**
- * Where the browser may send the code back to. Only the app's own link scheme and Expo Go's, never a web address,
- * so the sign-in cannot be used to push a code to another website.
+ * Where the browser may send the code back to: the app's own link scheme, and Expo Go's during development only.
+ * An exp: link can open anyone's project, so on the live site it would hand the code to a stranger.
  */
 export function allowedRedirect(url: string | null): url is string {
   if (!url || url.length > 500) return false;
   try {
-    return ["examprep:", "exp:", "exps:"].includes(new URL(url).protocol);
+    const { protocol } = new URL(url);
+    return protocol === "examprep:" || (process.env.NODE_ENV === "development" && ["exp:", "exps:"].includes(protocol));
   } catch {
     return false;
   }
