@@ -16,7 +16,7 @@ async function PracticePage({ searchParams }: { searchParams: Promise<Record<str
 
   return (
     <>
-      <PageHeader title="Practice" subtitle="Pick one. You can change the subject first." />
+      <PageHeader title="Practice" subtitle="Choose your subjects and how many questions, then pick how to practise." />
       {visibleQuestions(db).length === 0 ? (
         <Empty title="No questions yet" body="Upload a PDF or spreadsheet to add the first MCQs to the shared question bank." href="/upload" cta="Upload PDF" />
       ) : (

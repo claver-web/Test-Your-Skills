@@ -9,6 +9,7 @@ const Body = z.object({
     .object({
       exam: z.string().optional(),
       subject: z.string().optional(),
+      subjects: z.array(z.string().max(80)).max(50).optional(),
       topic: z.string().optional(),
       difficulty: z.string().optional(),
       year: z.number().int().optional(),

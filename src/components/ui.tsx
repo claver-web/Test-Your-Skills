@@ -1,27 +1,29 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { Bubble, Cast } from "./bubble";
+import { Gaze } from "./gaze";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 export const btn = {
-  base: "inline-flex items-center justify-center gap-2 rounded-md px-4 py-2 text-sm font-semibold transition active:translate-y-px disabled:opacity-50 disabled:cursor-not-allowed",
-  primary: "bg-brand text-brand-fg hover:brightness-110",
-  secondary: "border border-line bg-surface hover:bg-surface-2 text-ink",
+  base: "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-center text-[15px] font-bold leading-6 transition disabled:opacity-50 disabled:cursor-not-allowed",
+  primary: "press bg-brand text-brand-fg [--edge:var(--brand-deep)] hover:brightness-110",
+  secondary: "press border-2 border-line bg-surface text-ink [--edge:var(--border)] hover:bg-surface-2",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
-  danger: "border border-bad/40 text-bad hover:bg-bad-soft",
+  danger: "border-2 border-bad/40 text-bad hover:bg-bad-soft",
 };
 export const button = (v: keyof Omit<typeof btn, "base"> = "primary", extra = "") => cx(btn.base, btn[v], extra);
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-xl border border-line bg-surface p-5", className)}>{children}</section>;
+  return <section className={cx("rounded-2xl bg-surface p-5 sm:p-6", className)}>{children}</section>;
 }
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-line pb-6">
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{title}</h1>
-        {subtitle && <p className="mt-2 max-w-2xl text-[15px] text-muted">{subtitle}</p>}
+        <h1 className="text-4xl font-extrabold leading-none sm:text-5xl">{title}</h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-[17px] leading-snug text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
     </header>
@@ -36,7 +38,7 @@ export function Badge({ children, tone = "neutral" }: { children: ReactNode; ton
     bad: "bg-bad-soft text-bad",
     warn: "bg-warn-soft text-warn",
   };
-  return <span className={cx("inline-flex items-center rounded px-2 py-0.5 text-xs font-semibold", tones[tone])}>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-semibold leading-5", tones[tone])}>{children}</span>;
 }
 
 export function difficultyTone(d: string): "good" | "warn" | "bad" {
@@ -45,24 +47,22 @@ export function difficultyTone(d: string): "good" | "warn" | "bad" {
 
 export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
   return (
-    <div className="border-l-2 border-line py-0.5 pl-4">
-      <div className="text-sm text-muted">{label}</div>
-      <div className="mt-0.5 text-3xl font-bold tabular-nums leading-none">{value}</div>
-      {hint && <div className="mt-1.5 text-xs text-muted">{hint}</div>}
+    <div>
+      <div className="text-[15px] text-muted">{label}</div>
+      <div className="font-display text-4xl font-extrabold tabular-nums leading-tight">{value}</div>
+      {hint && <div className="text-sm leading-snug text-muted">{hint}</div>}
     </div>
   );
 }
 
 export function Empty({ title, body, href, cta }: { title: string; body: string; href?: string; cta?: string }) {
   return (
-    <div className="rounded-xl border border-dashed border-line bg-surface p-10 text-left sm:p-12">
-      <div className="mb-4 flex gap-1.5" aria-hidden>
-        {[0, 1, 2, 3].map((i) => (
-          <span key={i} className="bubble !h-6 !w-6" data-state={i === 1 ? "on" : undefined} />
-        ))}
-      </div>
-      <h3 className="text-xl font-bold">{title}</h3>
-      <p className="mt-1.5 max-w-md text-[15px] text-muted">{body}</p>
+    <div className="rounded-2xl bg-surface p-8 text-left sm:p-10">
+      <Gaze>
+        <Cast size="3rem" className="mb-5" />
+      </Gaze>
+      <h2 className="text-2xl font-bold">{title}</h2>
+      <p className="mt-1.5 max-w-md text-base text-muted">{body}</p>
       {href && cta && (
         <Link href={href} className={button("primary", "mt-4")}>
           {cta}
@@ -73,7 +73,7 @@ export function Empty({ title, body, href, cta }: { title: string; body: string;
 }
 
 export function accuracyColor(a: number) {
-  return a >= 75 ? "bg-good" : a >= 50 ? "bg-warn" : "bg-bad";
+  return a >= 75 ? "bg-[var(--good-fill)]" : a >= 50 ? "bg-hi" : "bg-[var(--bad-fill)]";
 }
 
 /** Horizontal accuracy bar list. */
@@ -101,8 +101,8 @@ export function BarList({
                 {r.accuracy}% <span className="text-xs">of {r.attempted} attempted</span>
               </span>
             </div>
-            <div className="h-2 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${r.key}: ${r.accuracy}% accuracy`}>
-              <div className={cx("h-full rounded-full", accuracyColor(r.accuracy))} style={{ width: `${Math.max(r.accuracy, 2)}%` }} />
+            <div className="h-3 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${r.key}: ${r.accuracy}% accuracy`}>
+              <div className={cx("grow-x h-full rounded-full", accuracyColor(r.accuracy))} style={{ width: `${Math.max(r.accuracy, 2)}%` }} />
             </div>
           </>
         );
@@ -134,15 +134,15 @@ export function DailyChart({ data }: { data: { date: string; attempted: number; 
           return (
             <div key={d.date} className="group relative flex h-full flex-1 flex-col justify-end" title={`${d.date}: ${d.correct}/${d.attempted} correct`}>
               <div className="flex w-full flex-col justify-end overflow-hidden rounded-t" style={{ height: `${h}%`, minHeight: d.attempted ? 3 : 0 }}>
-                <div className="bg-bad/70" style={{ height: `${(wrongH / (h || 1)) * 100}%` }} />
-                <div className="flex-1 bg-good" />
+                <div className="bg-[var(--bad-fill)]" style={{ height: `${(wrongH / (h || 1)) * 100}%` }} />
+                <div className="flex-1 bg-[var(--good-fill)]" />
               </div>
               {!d.attempted && <div className="h-0.5 w-full rounded bg-line" />}
             </div>
           );
         })}
       </div>
-      <div className="mt-1.5 flex gap-1.5 text-[10px] text-muted">
+      <div className="mt-1.5 flex gap-1.5 text-xs text-muted">
         {data.map((d, i) => (
           <span key={d.date} className="flex-1 text-center">
             {i % 2 === 0 ? d.date.slice(8) : ""}
@@ -150,8 +150,8 @@ export function DailyChart({ data }: { data: { date: string; attempted: number; 
         ))}
       </div>
       <div className="mt-2 flex gap-4 text-xs text-muted">
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-sm bg-good" /> Correct</span>
-        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-sm bg-bad/70" /> Wrong</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full bg-[var(--good-fill)]" /> Correct</span>
+        <span className="flex items-center gap-1.5"><i className="inline-block h-2 w-2 rounded-full bg-[var(--bad-fill)]" /> Wrong</span>
       </div>
     </div>
   );
@@ -160,7 +160,7 @@ export function DailyChart({ data }: { data: { date: string; attempted: number; 
 export const fmtTime = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-/** Last N days as an OMR row: a filled bubble for every day with practice. */
+/** Last N days as an OMR row: the bubble is awake for every day with practice. */
 export function BubbleRow({ data }: { data: { date: string; attempted: number; correct: number }[] }) {
   return (
     <div>
@@ -169,12 +169,9 @@ export function BubbleRow({ data }: { data: { date: string; attempted: number; c
           const acc = d.attempted ? Math.round((d.correct / d.attempted) * 100) : 0;
           return (
             <li key={d.date} className="flex flex-col items-center gap-1" title={d.attempted ? `${d.date}: ${d.correct} of ${d.attempted} correct` : `${d.date}: no practice`}>
-              <span
-                className="bubble fill-in !h-7 !w-7 sm:!h-8 sm:!w-8"
-                style={{ "--i": i, ...(d.attempted ? { background: "var(--omr)", borderColor: "var(--omr)" } : {}) } as React.CSSProperties}
-                aria-label={d.attempted ? `${d.date}: ${acc}% correct` : `${d.date}: no practice`}
-              />
-              <span className="text-[10px] tabular-nums text-muted">{d.date.slice(8)}</span>
+              <Bubble state={d.attempted ? "on" : undefined} i={i} size="2.75rem" className="[--c:var(--omr)]" />
+              <span className="sr-only">{d.attempted ? `${acc}% correct` : "no practice"}</span>
+              <span className="text-[13px] tabular-nums text-muted">{d.date.slice(8)}</span>
             </li>
           );
         })}

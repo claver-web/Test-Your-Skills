@@ -11,11 +11,11 @@ function DrillPage() {
   return (
     <>
       <PageHeader
-        title="⚡ Speed drill"
+        title="Speed drill"
         subtitle="Beat the clock. Fast tables, squares, cubes and roots make every Maths chapter easier."
         actions={
           <Link href="/learn" className="text-sm text-brand hover:underline">
-            ← Back to Learn
+            Back to Learn
           </Link>
         }
       />

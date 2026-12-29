@@ -3,7 +3,7 @@
 import { useActionState, useState } from "react";
 import { signInWithPassword, signUpWithPassword, type PasswordResult } from "@/app/actions";
 
-const field = "w-full rounded-md border border-line bg-surface px-3 py-3 text-[15px] outline-none focus:border-ink";
+const field = "w-full rounded-md border-2 border-line bg-surface px-3 py-2.5 text-base outline-none focus:border-brand";
 
 /** Email + password sign-in and sign-up, switched by two tabs. */
 export function PasswordForm({ next }: { next: string }) {
@@ -16,7 +16,7 @@ export function PasswordForm({ next }: { next: string }) {
 
   return (
     <div>
-      <div role="tablist" aria-label="Sign in or create an account" className="mb-4 flex gap-1 rounded-md bg-surface-2 p-1">
+      <div role="tablist" aria-label="Sign in or create an account" className="mb-4 flex gap-1 rounded-full bg-surface-2 p-1">
         {(
           [
             ["in", "Sign in"],
@@ -29,7 +29,7 @@ export function PasswordForm({ next }: { next: string }) {
             role="tab"
             aria-selected={mode === m}
             onClick={() => setMode(m)}
-            className={`flex-1 rounded px-3 py-2 text-sm font-semibold transition ${mode === m ? "bg-surface shadow-sm" : "text-muted hover:text-ink"}`}
+            className={`flex-1 rounded-full px-3 py-2 text-[15px] font-semibold transition ${mode === m ? "bg-surface" : "text-muted hover:text-ink"}`}
           >
             {label}
           </button>
@@ -58,7 +58,7 @@ export function PasswordForm({ next }: { next: string }) {
             {state.error}
           </p>
         )}
-        <button type="submit" disabled={pending} className="w-full rounded-md bg-ink px-4 py-3 text-[15px] font-semibold text-surface transition hover:opacity-90 disabled:opacity-50">
+        <button type="submit" disabled={pending} className="press w-full rounded-full bg-brand px-4 py-3 text-base font-bold text-brand-fg [--edge:var(--brand-deep)] disabled:opacity-50">
           {pending ? "Please wait…" : up ? "Create account" : "Sign in"}
         </button>
       </form>

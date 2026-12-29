@@ -1,8 +1,9 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Pressable, RefreshControl, View } from "react-native";
+import { RequireAuth } from "@/components/guard";
 import { Meter, Reveal } from "@/components/motion";
-import { Card, ErrorBox, Screen, Stat, Title, Txt, Wrap } from "@/components/ui";
+import { Card, ErrorBox, Screen, Stat, Txt, Wrap } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 
@@ -25,7 +26,7 @@ interface Stats {
 
 function Bar({ label, value, sub }: { label: string; value: number; sub: string }) {
   const t = useTheme();
-  const color = value >= 70 ? t.good : value >= 40 ? t.warn : t.bad;
+  const color = value >= 70 ? t.goodFill : value >= 40 ? t.hi : t.badFill;
   return (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
@@ -36,12 +37,12 @@ function Bar({ label, value, sub }: { label: string; value: number; sub: string 
           {sub}
         </Txt>
       </View>
-      <Meter value={Math.max(2, value)} color={color} />
+      <Meter value={Math.max(2, value)} color={color} height={11} />
     </View>
   );
 }
 
-export default function Progress() {
+function Progress() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
@@ -62,6 +63,7 @@ export default function Progress() {
 
   return (
     <Screen
+      top={false}
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
@@ -73,7 +75,6 @@ export default function Progress() {
         />
       }
     >
-      <Title>Progress</Title>
       {error ? <ErrorBox message={error} onRetry={load} /> : null}
       {stats && (
         <>
@@ -86,29 +87,29 @@ export default function Progress() {
 
           {stats.bySubject.length > 0 && (
             <Reveal index={1}><Card style={{ gap: 12 }}>
-              <Txt weight="700" size={17}>
+              <Txt weight="700" size={20}>
                 By subject
               </Txt>
               {stats.bySubject.map((b) => (
-                <Bar key={b.key} label={b.key} value={b.accuracy} sub={`${b.accuracy}% · ${b.attempted} answered`} />
+                <Bar key={b.key} label={b.key} value={b.accuracy} sub={`${b.accuracy}%, ${b.attempted} answered`} />
               ))}
             </Card></Reveal>
           )}
 
           {stats.weakTopics.length > 0 && (
             <Reveal index={2}><Card style={{ gap: 12 }}>
-              <Txt weight="700" size={17}>
+              <Txt weight="700" size={20}>
                 Topics to work on
               </Txt>
               {stats.weakTopics.slice(0, 6).map((b) => (
-                <Bar key={b.subject + b.key} label={`${b.key} · ${b.subject}`} value={b.accuracy} sub={`${b.accuracy}%`} />
+                <Bar key={b.subject + b.key} label={`${b.key} (${b.subject})`} value={b.accuracy} sub={`${b.accuracy}%`} />
               ))}
             </Card></Reveal>
           )}
 
           {stats.recentSessions.length > 0 && (
             <Card>
-              <Txt weight="700" size={17}>
+              <Txt weight="700" size={20}>
                 Recent sessions
               </Txt>
               {stats.recentSessions.slice(0, 8).map((s) => (
@@ -117,7 +118,7 @@ export default function Progress() {
                     {s.title}
                   </Txt>
                   <Txt size={13} color="muted">
-                    {s.finished ? `${s.score} of ${s.total}` : "In progress"} · {s.mode === "test" ? "Test" : "Practice"} · {new Date(s.at).toLocaleDateString()}
+                    {s.finished ? `${s.score} of ${s.total}` : "In progress"}, {s.mode === "test" ? "test" : "practice"}, {new Date(s.at).toLocaleDateString()}
                   </Txt>
                 </Pressable>
               ))}
@@ -128,5 +129,13 @@ export default function Progress() {
         </>
       )}
     </Screen>
+  );
+}
+
+export default function ProgressScreen() {
+  return (
+    <RequireAuth>
+      <Progress />
+    </RequireAuth>
   );
 }

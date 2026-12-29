@@ -78,9 +78,15 @@ const fails = () => (g.__loginFails ??= new Map());
 const MAX_FAILS = 8;
 const LOCK_MS = 15 * 60_000;
 
+/** A ready-made login for trying the app. It works under `npm run dev`, or when the server is started with TEST_LOGIN=on. Never set that on a public site: the password is weak. */
+const TEST_LOGIN = { id: PASSWORD_ACCOUNT_PREFIX + "test", name: "Test", email: "test@gmail.com", password: "test123" };
+
 /** The account for a correct email + password, or null. Throws AuthError (429) when locked out. */
 export function verifyPassword(emailRaw: string, password: string): Account | null {
   const email = normEmail(emailRaw);
+  if ((process.env.NODE_ENV === "development" || process.env.TEST_LOGIN === "on") && email === TEST_LOGIN.email && password === TEST_LOGIN.password) {
+    return getAccount(TEST_LOGIN.id) ?? upsertAccount({ id: TEST_LOGIN.id, email, name: TEST_LOGIN.name });
+  }
   const f = fails();
   const rec = f.get(email);
   if (rec && rec.n >= MAX_FAILS && rec.until > Date.now()) throw new AuthError("Too many wrong attempts. Try again in a few minutes.", 429);

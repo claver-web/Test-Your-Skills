@@ -86,7 +86,16 @@ export interface Session {
   mode: "practice" | "test";
   questionIds: string[];
   durationSec: number | null;
+  /** Marks lost for a wrong answer. */
   negativeMarking: number;
+  /** Marks for a right answer (1 when not set). */
+  marks?: number;
+  /** Set on a mock test: which exam it copies. These run under exam conditions (see `at`). */
+  exam?: string;
+  /** The paper's sections in order, each with its own marks. Question positions follow this order. */
+  sections?: { name: string; count: number; marks: number; negative: number }[];
+  /** Mock tests only move forward: the question the student has reached. Earlier ones are locked. */
+  at?: number;
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
@@ -125,6 +134,8 @@ export interface Settings {
 export interface QuestionFilters {
   exam?: string;
   subject?: string;
+  /** Any of these subjects. */
+  subjects?: string[];
   topic?: string;
   difficulty?: string;
   year?: number;

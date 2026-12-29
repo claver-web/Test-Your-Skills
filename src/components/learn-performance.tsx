@@ -12,9 +12,9 @@ export function LearnPerformance() {
   return (
     <Card className="lg:col-span-2">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Learning progress</h2>
+        <h2 className="text-xl font-bold">Learning progress</h2>
         <span className="text-sm text-muted">
-          Level {lvl} · {levelTitle(lvl)} · {learn.xp} XP
+          Level {lvl}, {levelTitle(lvl)}, {learn.xp} XP
         </span>
       </div>
       {rows.length === 0 ? (
@@ -29,7 +29,7 @@ export function LearnPerformance() {
         <ul className="grid gap-4 sm:grid-cols-2">
           {rows.map((s) => (
             <li key={s.track.id}>
-              <Link href={`/learn/${s.track.id}`} className="block rounded-xl border border-line p-3 hover:border-brand">
+              <Link href={`/learn/${s.track.id}`} className="block rounded-xl border-2 border-line p-4 hover:border-brand">
                 <div className="mb-2 flex items-baseline justify-between">
                   <span className="font-medium">
                     {s.track.emoji} {s.track.title}

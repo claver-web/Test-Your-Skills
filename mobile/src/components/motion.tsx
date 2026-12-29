@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import { useTheme } from "@/lib/theme";
+import { CAST, useTheme } from "@/lib/theme";
 
 /** True when the phone asks for less motion. Animations then jump straight to their end state. */
 export function useReduceMotion(): boolean {
@@ -42,21 +42,70 @@ export function Reveal({ children, index = 0, style }: { children: ReactNode; in
   return <Animated.View style={[{ opacity: v, transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }] }, style]}>{children}</Animated.View>;
 }
 
-/** Springs from small to full size whenever `trigger` changes (for a bubble being filled in). */
-export function Pop({ children, trigger }: { children: ReactNode; trigger: unknown }) {
+/** Springs from small to full size whenever `trigger` changes (for a bubble being filled in). With `delay`, it also springs in on first show. */
+export function Pop({ children, trigger, delay }: { children: ReactNode; trigger: unknown; delay?: number }) {
   const s = useRef(new Animated.Value(1)).current;
   const first = useRef(true);
   const reduce = useReduceMotion();
   useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    if (reduce) return;
-    s.setValue(0.7);
-    Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 18, bounciness: 14 }).start();
-  }, [trigger, s, reduce]);
+    const opening = first.current;
+    first.current = false;
+    if (reduce || (opening && delay === undefined)) return;
+    s.setValue(opening ? 0 : 0.5);
+    const a = Animated.sequence([Animated.delay(opening ? (delay ?? 0) : 0), Animated.spring(s, { toValue: 1, useNativeDriver: true, speed: 16, bounciness: 16 })]);
+    a.start();
+    return () => {
+      a.stop();
+      s.setValue(1);
+    };
+  }, [trigger, s, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Animated.View style={{ transform: [{ scale: s }] }}>{children}</Animated.View>;
+}
+
+/** Ink dots thrown out once from the middle of the parent, when it mounts. */
+export function Burst({ n = 14, reach = 64 }: { n?: number; reach?: number }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const reduce = useReduceMotion();
+  useEffect(() => {
+    if (!reduce) Animated.timing(v, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [v, reduce]);
+  if (reduce) return null;
+  const colors = Object.values(CAST);
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0 }}>
+      {Array.from({ length: n }, (_, i) => {
+        const a = (i / n) * Math.PI * 2 + (i % 3) * 0.15;
+        const r = reach * (0.7 + (i % 4) * 0.2);
+        const move = (to: number) => v.interpolate({ inputRange: [0, 1], outputRange: [0, to] });
+        return (
+          <Animated.View
+            key={i}
+            style={{ position: "absolute", left: -4, top: -4, width: 8, height: 8, borderRadius: 4, backgroundColor: colors[i % 4].fill, opacity: v.interpolate({ inputRange: [0, 0.05, 0.6, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateX: move(Math.cos(a) * r) }, { translateY: move(Math.sin(a) * r) }] }}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+/** Closes its children (a pair of eyes) for a moment every few seconds. Nothing runs between blinks. */
+export function Blink({ children, offset = 0 }: { children: ReactNode; offset?: number }) {
+  const s = useRef(new Animated.Value(1)).current;
+  const reduce = useReduceMotion();
+  useEffect(() => {
+    if (reduce) return;
+    const blink = () => Animated.sequence([0.08, 1].map((toValue) => Animated.timing(s, { toValue, duration: 80, useNativeDriver: true }))).start();
+    let every: ReturnType<typeof setInterval> | undefined;
+    const start = setTimeout(() => {
+      blink();
+      every = setInterval(blink, 4600);
+    }, 1200 + offset);
+    return () => {
+      clearTimeout(start);
+      clearInterval(every);
+    };
+  }, [s, offset, reduce]);
+  return <Animated.View style={{ transform: [{ scaleY: s }] }}>{children}</Animated.View>;
 }
 
 /** A grey block that gently pulses while real content loads. */

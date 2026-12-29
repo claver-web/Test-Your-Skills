@@ -1,5 +1,5 @@
 import { getDB } from "./db";
-import { canReveal, scoreSession, toClientQuestion, type ClientQuestion } from "./sessions";
+import { canReveal, finishSession, scoreSession, timeUp, toClientQuestion, type ClientQuestion } from "./sessions";
 import type { Session } from "./types";
 
 export interface SessionView {
@@ -12,8 +12,10 @@ export interface SessionView {
 /** Build what the browser may see. Answers are withheld until the rules in canReveal allow them. */
 export function loadSessionView(id: string): SessionView | null {
   const db = getDB();
-  const session = db.sessions.find((s) => s.id === id);
+  let session = db.sessions.find((s) => s.id === id);
   if (!session) return null;
+  // A mock test left open is marked when its time runs out, as in the exam hall.
+  if (session.exam && !session.finishedAt && timeUp(session)) session = finishSession(id) ?? session;
   const byId = new Map(db.questions.map((q) => [q.id, q]));
   const bm = new Set(db.bookmarks);
   const questions = session.questionIds

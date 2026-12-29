@@ -42,7 +42,7 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
     <Link
       href={s === "india" ? "/current-affairs" : "/current-affairs?scope=world"}
       aria-current={scope === s ? "page" : undefined}
-      className={cx("flex-1 rounded-md px-5 py-2 text-center text-sm font-semibold sm:flex-none", scope === s ? "bg-ink text-surface" : "hover:bg-surface-2")}
+      className={cx("flex-1 rounded-full px-6 py-2 text-center text-[15px] font-semibold sm:flex-none", scope === s ? "bg-ink text-surface" : "hover:bg-surface-2")}
     >
       {label}
     </Link>
@@ -52,7 +52,7 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
     <>
       <PageHeader title="Current Affairs" subtitle="The AI agent finds the latest news, writes it up for you to read, and makes questions to practise." />
 
-      <div className="mb-6 flex gap-1 rounded-lg border border-line bg-surface-2 p-1 sm:inline-flex" role="group" aria-label="News from">
+      <div className="mb-6 flex gap-1 rounded-full bg-surface p-1 sm:inline-flex" role="group" aria-label="News from">
         {tab("india", "India")}
         {tab("world", "World")}
       </div>
@@ -64,7 +64,7 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
       )}
 
       {all.length > 0 && (
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t-2 border-line pt-6">
           <p className="text-sm text-muted">{scope === "india" ? "India" : "World"} news you have saved: {all.length}</p>
           {recentIds.length > 0 && <StartQuiz ids={recentIds} label="Practise recent news" title={`${scope === "india" ? "India" : "World"} current affairs`} variant="secondary" />}
         </div>
@@ -78,17 +78,17 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
         <div className="mt-2 space-y-8">
           {groups.map((g) => (
             <section key={g.day}>
-              <h2 className="mb-1 mt-6 text-sm font-semibold text-muted">{dayLabel(g.day)}</h2>
-              <ul className="divide-y divide-line border-y border-line">
+              <h2 className="mb-3 mt-8 text-2xl font-bold">{dayLabel(g.day)}</h2>
+              <ul className="space-y-3">
                 {g.list.map((n) => (
                   <li key={n.id}>
-                    <Link href={`/current-affairs/${n.id}`} className="block py-4 hover:bg-surface-2/60 sm:px-2">
+                    <Link href={`/current-affairs/${n.id}`} className="answer block rounded-2xl p-5">
                       <div className="mb-1 flex flex-wrap items-center gap-2">
                         <Badge tone="brand">{n.category}</Badge>
                         <span className="text-xs text-muted">{n.questionIds.length} questions</span>
                       </div>
-                      <div className="text-lg font-bold leading-snug">{n.title}</div>
-                      <p className="mt-1 line-clamp-2 text-[15px] text-muted">{n.summary}</p>
+                      <div className="font-display text-xl font-bold leading-tight">{n.title}</div>
+                      <p className="mt-1 line-clamp-2 text-base text-muted">{n.summary}</p>
                     </Link>
                   </li>
                 ))}

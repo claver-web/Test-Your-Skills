@@ -11,7 +11,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <GuruProvider>
       <Nav me={me} />
-      <main className="px-4 pb-28 pt-8 sm:px-6 md:ml-16 md:pb-12 lg:ml-56 lg:px-12">
+      <main className="px-4 pb-40 pt-6 sm:px-6 md:ml-20 md:pb-28 md:pt-10 lg:ml-60 lg:px-12">
         <div className="mx-auto max-w-5xl">{children}</div>
       </main>
     </GuruProvider>

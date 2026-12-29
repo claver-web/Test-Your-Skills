@@ -3,9 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { Facets } from "@/lib/db";
+import { Bubble } from "./bubble";
+import { Gaze } from "./gaze";
+import { CountPicker, SubjectPicker } from "./practice-pickers";
 import { Card, button, cx } from "./ui";
 
-const field = "w-full rounded-md border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand";
+const field = "w-full rounded-md border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand";
 type Pool = "all" | "unattempted" | "wrong" | "weak";
 
 export function PracticeSetup({
@@ -22,7 +25,7 @@ export function PracticeSetup({
   const router = useRouter();
   const [f, setF] = useState({
     exam: initial.exam ?? "",
-    subject: initial.subject ?? "",
+    subjects: initial.subject ? [initial.subject] : ([] as string[]),
     topic: initial.topic ?? "",
     difficulty: initial.difficulty ?? "",
     year: initial.year ?? "",
@@ -37,14 +40,20 @@ export function PracticeSetup({
   const [available, setAvailable] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [chosen, setChosen] = useState<number | null>(null);
 
-  const set = (k: keyof typeof f, v: string | boolean) => setF((cur) => ({ ...cur, [k]: v, ...(k === "subject" ? { topic: "" } : {}) }));
-  const topics = facets.topics.filter((t) => !f.subject || t.subject === f.subject);
+  const set = (k: keyof typeof f, v: string | boolean | string[]) => setF((cur) => ({ ...cur, [k]: v, ...(k === "subjects" ? { topic: "" } : {}) }));
+  const topics = facets.topics.filter((t) => !f.subjects.length || f.subjects.includes(t.subject));
+  const max = Math.max(1, Math.min(200, available ?? 200));
+  const n = Math.min(count, max);
 
   // Live count of matching questions, so Start is disabled when nothing matches.
   useEffect(() => {
     const sp = new URLSearchParams({ pageSize: "1" });
-    for (const [k, v] of Object.entries(f)) if (v) sp.set(k, v === true ? "1" : String(v));
+    for (const [k, v] of Object.entries(f)) {
+      if (Array.isArray(v)) v.forEach((x) => sp.append(k, x));
+      else if (v) sp.set(k, v === true ? "1" : v);
+    }
     const ac = new AbortController();
     fetch(`/api/questions?${sp}`, { signal: ac.signal })
       .then((r) => r.json())
@@ -55,7 +64,7 @@ export function PracticeSetup({
 
   const current = {
     ...(f.exam && { exam: f.exam }),
-    ...(f.subject && { subject: f.subject }),
+    ...(f.subjects.length && { subjects: f.subjects }),
     ...(f.topic && { topic: f.topic }),
     ...(f.difficulty && { difficulty: f.difficulty }),
     ...(f.year && { year: Number(f.year) }),
@@ -67,7 +76,7 @@ export function PracticeSetup({
     setBusy(true);
     setError("");
     const m = over?.mode ?? mode;
-    const n = over?.count ?? count;
+    const n = over?.count ?? Math.min(count, max);
     const res = await fetch("/api/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -82,15 +91,20 @@ export function PracticeSetup({
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) return setError(j.error || "Could not start. Please try again.");
+    if (!res.ok) {
+      setChosen(null);
+      return setError(j.error || "Could not start. Please try again.");
+    }
     router.push(`/session/${j.id}`);
   }
 
-  const seg = (on: boolean) => cx("flex-1 rounded-md px-3 py-2 text-sm font-semibold", on ? "bg-ink text-surface" : "hover:bg-surface-2");
-  const scope = f.topic || f.subject || "all your questions";
+  const seg = (on: boolean) => cx("flex-1 rounded-full px-3 py-2 text-[15px] font-semibold", on ? "bg-ink text-surface" : "hover:bg-surface-2");
+  const scope = f.topic || (f.subjects.length > 2 ? `${f.subjects.length} subjects` : f.subjects.join(" and ")) || "all subjects";
+  const minutes = Math.max(1, Math.round(n * 0.8));
+  const many = (x: number) => `${x} question${x === 1 ? "" : "s"}`;
   const choices = [
-    { title: "Practise 10 questions", body: `From ${scope}. You see the answer after each one.`, run: () => start({ mode: "practice", pool: "all", count: 10 }) },
-    { title: "Take a mock test", body: "25 questions in 20 minutes, like the real exam.", run: () => start({ mode: "test", pool: "all", count: 25, durationMin: 20, neg: 0.25 }) },
+    { title: `Practise ${many(n)}`, body: `From ${scope}. You see the answer after each one.`, run: () => start({ mode: "practice", pool: "all", count: n }) },
+    { title: "Take a mock test", body: `${many(n)} in ${minutes} ${minutes === 1 ? "minute" : "minutes"}, with a quarter mark off for wrong answers.`, run: () => start({ mode: "test", pool: "all", count: n, durationMin: minutes, neg: 0.25 }) },
     ...(wrongCount
       ? [{ title: "Fix my mistakes", body: `${wrongCount} question${wrongCount === 1 ? "" : "s"} you got wrong before.`, run: () => start({ mode: "practice", pool: "wrong", count: Math.min(20, wrongCount), filters: {} }) }]
       : []),
@@ -99,33 +113,37 @@ export function PracticeSetup({
 
   return (
     <div>
-      {facets.subjects.length > 1 && (
-        <label className="mb-6 flex flex-wrap items-center gap-3 text-[15px]">
-          <span className="font-semibold">Subject</span>
-          <select className={cx(field, "!w-auto min-w-52")} value={f.subject} onChange={(e) => set("subject", e.target.value)}>
-            <option value="">All subjects</option>
-            {facets.subjects.map((x) => (
-              <option key={x.value} value={x.value}>
-                {x.value} ({x.count})
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <div className="mb-6 grid gap-5 rounded-2xl bg-surface p-5 sm:grid-cols-2 sm:p-6">
+        <SubjectPicker subjects={facets.subjects} total={facets.total} value={f.subjects} onChange={(v) => set("subjects", v)} />
+        <CountPicker value={n} max={max} onChange={setCount} />
+      </div>
 
-      <ul className="divide-y divide-line border-y border-line">
-        {choices.map((c) => (
-          <li key={c.title} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
-            <div className="min-w-0">
-              <div className="text-lg font-bold">{c.title}</div>
-              <div className="text-sm text-muted">{c.body}</div>
-            </div>
-            <button disabled={busy || facets.total === 0 || available === 0} onClick={c.run} className={button("primary", "px-6")}>
-              {busy ? "Starting…" : "Start"}
-            </button>
-          </li>
-        ))}
-      </ul>
+      <Gaze>
+        <ul className="space-y-3">
+          {choices.map((c, i) => {
+            const l = String.fromCharCode(65 + i);
+            const on = chosen === i;
+            return (
+              <li key={c.title}>
+                <button
+                  type="button"
+                  disabled={busy || facets.total === 0 || available === 0}
+                  onClick={() => (setChosen(i), c.run())}
+                  data-fresh={on || undefined}
+                  data-verdict={on ? "right" : undefined}
+                  className="answer flex w-full items-center gap-5 rounded-2xl p-4 text-left disabled:cursor-not-allowed sm:p-5"
+                >
+                  <Bubble letter={l} state={on ? "right" : "cast"} size="4rem" i={i * 2} burst={on} />
+                  <span className="min-w-0">
+                    <span className="block font-display text-2xl font-bold leading-tight">{c.title}</span>
+                    <span className="block text-base text-muted">{on ? "Setting out your sheet…" : c.body}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </Gaze>
       {error && (
         <p role="alert" className="mt-4 rounded-lg bg-bad-soft px-3 py-2 text-sm text-bad">
           {error}
@@ -135,7 +153,7 @@ export function PracticeSetup({
       <details className="mt-8">
         <summary className="cursor-pointer text-[15px] font-semibold text-brand hover:underline">More options</summary>
         <Card className="mt-4">
-          <div className="mb-5 flex gap-1 rounded-lg border border-line bg-surface-2 p-1" role="group" aria-label="Mode">
+          <div className="mb-5 flex gap-1 rounded-full bg-surface-2 p-1" role="group" aria-label="Mode">
             <button className={seg(mode === "practice")} onClick={() => setMode("practice")}>
               Practice
             </button>
@@ -202,15 +220,11 @@ export function PracticeSetup({
                 <option value="weak">My weak topics</option>
               </select>
             </label>
-            <label className="text-sm">
-              <span className="mb-1 block text-muted">How many questions</span>
-              <input className={field} type="number" min={1} max={200} value={count} onChange={(e) => setCount(Math.max(1, Math.min(200, Number(e.target.value) || 1)))} />
-            </label>
             {mode === "test" && (
               <>
                 <label className="text-sm">
                   <span className="mb-1 block text-muted">Minutes</span>
-                  <input className={field} type="number" min={0} max={300} placeholder={`Auto (${Math.max(1, Math.round(count * 0.75))})`} value={duration || ""} onChange={(e) => setDuration(Number(e.target.value) || 0)} />
+                  <input className={field} type="number" min={0} max={300} placeholder={`Auto (${Math.max(1, Math.round(n * 0.75))})`} value={duration || ""} onChange={(e) => setDuration(Number(e.target.value) || 0)} />
                 </label>
                 <label className="text-sm">
                   <span className="mb-1 block text-muted">Marks lost for a wrong answer</span>

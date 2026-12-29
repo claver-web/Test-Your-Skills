@@ -24,7 +24,7 @@ export function PracticeTopicButton({ subject, keyword, label = "Practise from m
           else setMsg("No matching questions in your uploaded PDFs yet. Upload a PDF on this topic to practise it here.");
         }}
       >
-        {busy ? "Finding…" : `📝 ${label}`}
+        {busy ? "Finding…" : label}
       </button>
       {msg && (
         <span role="status" className="max-w-xs text-xs text-muted">

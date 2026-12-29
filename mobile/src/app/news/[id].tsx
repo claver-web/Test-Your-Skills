@@ -47,10 +47,10 @@ function Story() {
 
   return (
     <Screen top={false}>
-      <Txt size={12} color="brand" weight="700">
-        {n.category} · {n.date}
+      <Txt size={15} color="brand" weight="700">
+        {n.category}, {n.date}
       </Txt>
-      <Txt size={26} weight="800" style={{ letterSpacing: -0.4 }}>
+      <Txt size={32} weight="800">
         {n.title}
       </Txt>
       <Txt size={16} color="muted">
@@ -62,7 +62,7 @@ function Story() {
           .split(/\n\s*\n/)
           .filter(Boolean)
           .map((p, i) => (
-            <Txt key={i} serif size={18}>
+            <Txt key={i} read size={18}>
               {p.trim()}
             </Txt>
           ))}
@@ -70,12 +70,12 @@ function Story() {
 
       {n.points.length > 0 && (
         <Card>
-          <Txt weight="700" size={17}>
+          <Txt weight="700" size={20}>
             Remember for the exam
           </Txt>
           {n.points.map((p, i) => (
             <View key={i} style={{ flexDirection: "row", gap: 8 }}>
-              <Txt>•</Txt>
+              <Txt color="brand" weight="700">•</Txt>
               <Txt style={{ flex: 1 }}>{p}</Txt>
             </View>
           ))}
@@ -84,7 +84,7 @@ function Story() {
 
       {n.whyItMatters ? (
         <Card>
-          <Txt weight="700" size={17}>
+          <Txt weight="700" size={20}>
             Why it matters
           </Txt>
           <Txt>{n.whyItMatters}</Txt>

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import type { Facets } from "@/lib/db";
 import { cx } from "./ui";
 
-const sel = "rounded-md border border-line bg-surface px-3 py-2 text-sm outline-none focus:border-brand min-w-0";
+const sel = "rounded-md border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand min-w-0";
 const MORE = ["exam", "topic", "difficulty", "year", "bookmarked", "source"];
 
 /** Search and subject are always visible. The rest sit under "More filters". The URL is the source of truth. */

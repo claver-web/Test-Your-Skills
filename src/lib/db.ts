@@ -84,6 +84,7 @@ export function filterQuestions(db: DB, f: QuestionFilters): Question[] {
   return visibleQuestions(db).filter((x) => {
     if (f.exam && x.exam !== f.exam) return false;
     if (f.subject && x.subject !== f.subject) return false;
+    if (f.subjects?.length && !f.subjects.includes(x.subject)) return false;
     if (f.topic && x.topic !== f.topic) return false;
     if (f.difficulty && x.difficulty !== f.difficulty) return false;
     if (f.year && x.year !== f.year) return false;
@@ -112,7 +113,9 @@ export function parseFilters(
     return s && s.trim() ? s.trim() : undefined;
   };
   const year = get("year");
+  const many = sp instanceof URLSearchParams ? sp.getAll("subjects") : [sp.subjects ?? []].flat();
   return {
+    subjects: many.length ? many : undefined,
     exam: get("exam"),
     subject: get("subject"),
     topic: get("topic"),
@@ -159,6 +162,15 @@ export function getFacets(db: DB, within?: QuestionFilters): Facets {
 }
 
 /** Insert questions, skipping duplicates. Returns counts. */
+/** Save questions for this account only, without sharing them. Used for ones made on the spot for a mock test. */
+export function addPrivate(items: Omit<Question, "id" | "hash" | "createdAt">[]): Question[] {
+  return mutate((db) => {
+    const made = items.map((it) => ({ ...it, id: uid(), hash: questionHash(it.text, it.options), createdAt: new Date().toISOString() }));
+    db.questions.push(...made);
+    return made;
+  });
+}
+
 export function addQuestions(items: Omit<Question, "id" | "hash" | "createdAt">[]): {
   added: Question[];
   duplicates: number;

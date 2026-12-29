@@ -1,10 +1,17 @@
 import { NativeTabs } from "expo-router/native-tabs";
 import { RequireAuth } from "@/components/guard";
+import { useTheme } from "@/lib/theme";
 
 export default function TabLayout() {
+  const t = useTheme();
   return (
     <RequireAuth>
-    <NativeTabs>
+    <NativeTabs
+      backgroundColor={t.surface}
+      indicatorColor={t.brandSoft}
+      iconColor={{ default: t.muted, selected: t.brand }}
+      labelStyle={{ default: { color: t.muted }, selected: { color: t.brand } }}
+    >
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
@@ -21,9 +28,9 @@ export default function TabLayout() {
         <NativeTabs.Trigger.Label>Guru</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="bubble.left.and.bubble.right.fill" md="chat" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="progress">
-        <NativeTabs.Trigger.Label>Progress</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="chart.bar.fill" md="bar_chart" />
+      <NativeTabs.Trigger name="mock">
+        <NativeTabs.Trigger.Label>Mock test</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="timer" md="timer" />
       </NativeTabs.Trigger>
     </NativeTabs>
     </RequireAuth>

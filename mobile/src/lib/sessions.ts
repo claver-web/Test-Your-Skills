@@ -1,7 +1,7 @@
 import { api } from "./api";
 
 export interface StartInput {
-  filters?: { subject?: string };
+  filters?: { subject?: string; subjects?: string[] };
   count?: number;
   mode?: "practice" | "test";
   durationMin?: number;

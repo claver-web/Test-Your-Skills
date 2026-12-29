@@ -40,7 +40,7 @@ const TEMPLATE = [
   'Economy,Which institution issues the Indian rupee?,SBI,Finance Ministry,RBI,NITI Aayog,C,The RBI issues currency notes (the Finance Ministry mints coins).,Banking',
 ].join("\n");
 
-const field = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand";
+const field = "w-full rounded-md border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand";
 
 export function UploadForm({ hasKey, pending = [] }: { hasKey: boolean; pending?: JobInfo[] }) {
   const router = useRouter();

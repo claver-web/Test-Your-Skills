@@ -7,7 +7,7 @@ import { TextInput, View } from "react-native";
 import { Button, Card, ErrorBox, Screen, Txt } from "@/components/ui";
 import { API_URL, api, authHeaders } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { useTheme } from "@/lib/theme";
+import { BODY, useTheme } from "@/lib/theme";
 
 interface Job {
   id: string;
@@ -115,7 +115,7 @@ function Upload() {
   const sheetFile = !!file && isSheet(file.name);
   return (
     <Screen top={false}>
-      <Txt color="muted">Choose a PDF of MCQs, or an Excel or CSV file where every question has a category name. Uploaded MCQs are available to everyone for practice and tests.</Txt>
+      <Txt color="muted" size={16}>Choose a PDF of MCQs, or an Excel or CSV file where every question has a category name. Uploaded MCQs are available to everyone for practice and tests.</Txt>
 
 
       <Card>
@@ -135,7 +135,7 @@ function Upload() {
             maxLength={60}
             editable={!busy}
             accessibilityLabel="Category name"
-            style={{ borderWidth: 1, borderColor: t.border, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, color: t.text, backgroundColor: t.bg, fontSize: 16 }}
+            style={{ fontFamily: BODY, borderWidth: 1.5, borderColor: t.border, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, color: t.text, backgroundColor: t.bg, fontSize: 16 }}
           />
           <Txt size={12} color="muted">
             A Category column in the file is used for each row, and this name fills in rows where it is empty. Rows with no category are not saved. Columns: Category, Question, Option A–D, Answer (A–D, 1–4 or the option text); optional Explanation, Topic, Difficulty, Exam, Year.
@@ -148,7 +148,7 @@ function Upload() {
       {busy && (
         <View style={{ gap: 6 }}>
           <View style={{ height: 8, borderRadius: 4, backgroundColor: t.surface2, overflow: "hidden" }}>
-            <View style={{ height: 8, width: `${Math.max(pct, 4)}%`, backgroundColor: t.omr }} />
+            <View style={{ height: 8, width: `${Math.max(pct, 4)}%`, backgroundColor: t.brand }} />
           </View>
           <Txt size={12} color="muted">
             {job ? `${job.added} questions saved so far. Keep the app open until reading finishes.` : "Keep the app open."}
@@ -159,8 +159,8 @@ function Upload() {
       {error ? <ErrorBox message={error} /> : null}
 
       {job && job.status === "done" && (
-        <Card style={{ borderColor: t.good }}>
-          <Txt weight="700" size={17}>
+        <Card style={{ borderColor: t.goodFill }}>
+          <Txt weight="700" size={20}>
             {job.added > 0 ? `Added ${job.added} questions` : "No new questions were added"}
           </Txt>
           <Txt color="muted">
@@ -176,14 +176,14 @@ function Upload() {
       )}
 
       {sheet && (
-        <Card style={{ borderColor: sheet.added > 0 ? t.good : t.warn }}>
-          <Txt weight="700" size={17}>
+        <Card style={{ borderColor: sheet.added > 0 ? t.goodFill : t.warn }}>
+          <Txt weight="700" size={20}>
             {sheet.added > 0 ? `Added ${sheet.added} questions` : "No new questions were added"}
           </Txt>
           <Txt color="muted">
             {sheet.rows} rows read{sheet.duplicates ? `, ${sheet.duplicates} already in your bank` : ""}.
           </Txt>
-          {sheet.categories.length > 0 && <Txt>{sheet.categories.map((c) => `${c.category}: ${c.count}`).join(" · ")}</Txt>}
+          {sheet.categories.length > 0 && <Txt>{sheet.categories.map((c) => `${c.category}: ${c.count}`).join(", ")}</Txt>}
           {sheet.noCategory > 0 && (
             <Txt size={13} color="warn">
               {sheet.noCategory} {sheet.noCategory === 1 ? "row was" : "rows were"} not saved because {sheet.noCategory === 1 ? "it has" : "they have"} no category name.

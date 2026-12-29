@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { RefreshControl, View } from "react-native";
-import { Reveal } from "@/components/motion";
-import { Button, Card, ErrorBox, Row, Screen, Stat, Title, Txt, Wrap } from "@/components/ui";
+import { Reveal, Tappable, tap } from "@/components/motion";
+import { Bubble, Button, Card, ErrorBox, Row, Screen, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { useTheme } from "@/lib/theme";
 import { startSession, type StartInput } from "@/lib/sessions";
 
 interface Stats {
@@ -15,7 +16,43 @@ interface Stats {
   unattempted: number;
 }
 
+/** What uploading does, in three steps. */
+function UploadCard() {
+  return (
+    <Card style={{ gap: 14 }}>
+      <View style={{ gap: 4 }}>
+        <Txt size={24} weight="800">
+          Turn your papers into practice
+        </Txt>
+        <Txt size={16} color="muted">
+          Have a question paper, mock test or MCQ book? Upload it as a PDF, Excel or CSV file.
+        </Txt>
+      </View>
+      {[
+        ["It finds the questions", "With their options, answers and explanations."],
+        ["It sorts them for you", "By subject, topic, exam and year."],
+        ["You start practising", "In practice sets, timed tests and mock exams."],
+      ].map(([title, body], i) => (
+        <Row key={title} style={{ gap: 14 }}>
+          <Bubble letter={String(i + 1)} size={40} />
+          <View style={{ flex: 1 }}>
+            <Txt size={17} weight="700">
+              {title}
+            </Txt>
+            <Txt color="muted">{body}</Txt>
+          </View>
+        </Row>
+      ))}
+      <Button label="Upload a file" onPress={() => router.push("/upload")} />
+      <Txt size={13} color="muted">
+        Uploaded questions join the shared question bank, so other students can practise them too.
+      </Txt>
+    </Card>
+  );
+}
+
 export default function Home() {
+  const t = useTheme();
   const { user, signOut, refresh } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
   const [error, setError] = useState("");
@@ -50,6 +87,12 @@ export default function Home() {
   }
 
   const first = user?.name?.split(" ")[0] ?? "";
+  const options: { key: string; title: string; body: string; run: () => unknown }[] = [
+    { key: "p", title: "Practise 10 questions", body: "See the answer after each one.", run: () => go("p", { count: 10, mode: "practice", pool: "unattempted" }) },
+    { key: "t", title: "Take a mock test", body: "Past papers, real exam rules.", run: () => router.push("/mock") },
+    { key: "w", title: "Fix my mistakes", body: "Retry questions you got wrong.", run: () => go("w", { count: 10, pool: "wrong", title: "Fix my mistakes" }) },
+    { key: "n", title: "Read the news", body: "Current affairs, with questions.", run: () => router.push("/news") },
+  ];
   return (
     <Screen
       refreshControl={
@@ -63,56 +106,57 @@ export default function Home() {
         />
       }
     >
-      <Reveal style={{ gap: 4 }}>
-        <Title>{first ? `Hi, ${first}` : "Welcome"}</Title>
-        <Txt color="muted">{user?.pro ? "Pro plan" : `Free plan · ${user?.aiLeft ?? 0} AI ${user?.aiLeft === 1 ? "use" : "uses"} left this month`}</Txt>
+      <Reveal>
+        <Txt size={22} weight="800">{first ? `Hi, ${first}` : "Welcome"}</Txt>
+        <Txt color="muted">{user?.pro ? "Pro plan" : `Free plan, ${user?.aiLeft ?? 0} AI ${user?.aiLeft === 1 ? "use" : "uses"} left this month`}</Txt>
       </Reveal>
 
       {error ? <ErrorBox message={error} /> : null}
 
       {stats && stats.totalQuestions === 0 ? (
-        <Reveal index={1}><Card>
-          <Txt weight="700" size={17}>
-            Add your first questions
-          </Txt>
-          <Txt color="muted">Upload a PDF, Excel or CSV file of MCQs and they appear here for practice.</Txt>
-          <Button label="Add questions" onPress={() => router.push("/upload")} />
-        </Card></Reveal>
+<UploadCard />
       ) : (
         <>
-          <Reveal index={1}><Wrap>
-            <Stat label="Accuracy" value={stats ? `${stats.accuracy}%` : "–"} />
-            <Stat label="Day streak" value={stats ? String(stats.streakDays) : "–"} />
-            <Stat label="Answered" value={stats ? String(stats.attempted) : "–"} />
-            <Stat label="Not tried yet" value={stats ? String(stats.unattempted) : "–"} />
-          </Wrap></Reveal>
-
-          <Reveal index={2}><Card>
-            <Txt weight="700" size={17}>
-              Start now
+          {/* Today's plan is itself a multiple-choice question, and picking an option starts it. */}
+          <View style={{ backgroundColor: t.panel, borderRadius: 28, padding: 16, gap: 10 }}>
+            <Txt size={34} weight="800" style={{ color: "#ffffff", lineHeight: 38, paddingHorizontal: 4, paddingTop: 6 }}>
+              What are we doing today?
             </Txt>
-            <View style={{ gap: 10 }}>
-              <Button label="Practise 10 questions" busy={busy === "p"} onPress={() => go("p", { count: 10, mode: "practice", pool: "unattempted" })} />
-              <Button label="Take a mock test (25 questions)" kind="ghost" busy={busy === "t"} onPress={() => go("t", { count: 25, mode: "test", durationMin: 20, negativeMarking: 0.25, title: "Mock test" })} />
-              <Row>
+            {options.map((o, i) => (
+              <Tappable
+                key={o.key}
+                accessibilityRole="button"
+                accessibilityLabel={o.title}
+                accessibilityState={{ disabled: !!busy, busy: busy === o.key }}
+                disabled={!!busy}
+                onPress={() => (tap(), o.run())}
+                style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 12, borderRadius: 20, backgroundColor: t.surface }}
+              >
+                <Bubble letter={"ABCD"[i]} state={busy === o.key ? "right" : "cast"} size={58} delay={i * 90} burst={busy === o.key} />
                 <View style={{ flex: 1 }}>
-                  <Button label="Fix my mistakes" kind="ghost" busy={busy === "w"} onPress={() => go("w", { count: 10, pool: "wrong", title: "Fix my mistakes" })} />
+                  <Txt size={19} weight="700">
+                    {o.title}
+                  </Txt>
+                  <Txt color="muted">{o.body}</Txt>
                 </View>
-                <View style={{ flex: 1 }}>
-                  <Button label="Weak topics" kind="ghost" busy={busy === "k"} onPress={() => go("k", { count: 10, pool: "weak", title: "Weak topics" })} />
-                </View>
-              </Row>
-            </View>
-          </Card></Reveal>
+              </Tappable>
+            ))}
+          </View>
+
+          <UploadCard />
+
+          <Card style={{ gap: 12 }}>
+            <Txt size={22} weight="700">
+              {stats?.streakDays ? `${stats.streakDays}-day streak` : "Your practice so far"}
+            </Txt>
+            <Txt size={16} color="muted">
+              {stats?.attempted ? `You have answered ${stats.attempted} ${stats.attempted === 1 ? "question" : "questions"} with ${stats.accuracy}% right.` : "Answer your first question to start tracking your progress."}
+            </Txt>
+            <Button label="See my progress" kind="ghost" onPress={() => router.push("/progress")} />
+          </Card>
+          <Button label="Practise my weak topics" kind="ghost" busy={busy === "k"} disabled={!!busy && busy !== "k"} onPress={() => go("k", { count: 10, pool: "weak", title: "Weak topics" })} />
         </>
       )}
-
-      <Card>
-        <Row style={{ justifyContent: "space-between" }}>
-          <Txt weight="600">Add questions</Txt>
-          <Button label="PDF, Excel or CSV" small kind="ghost" onPress={() => router.push("/upload")} />
-        </Row>
-      </Card>
 
       <Button label="Sign out" kind="ghost" onPress={() => void signOut()} />
     </Screen>

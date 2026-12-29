@@ -2,43 +2,52 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* An exam office palette: navy ink, one clear blue, cool paper. Amber is for rewards only. Shared with mobile/src/lib/theme.ts. */
 :root {
-  /* Paper, ink and the OMR sheet */
-  --bg: #f3f5f9;
+  --bg: #f4f7fb;
   --surface: #ffffff;
-  --surface-2: #e9edf5;
-  --border: #d5dbe8;
-  --text: #0f1b3d;
-  --muted: #566180;
-  --brand: #1e3fa8; /* ballpoint blue: actions and links */
-  --brand-soft: #e3e9f8;
+  --surface-2: #e8eef6;
+  --border: #cfdae8;
+  --text: #10233f;
+  --muted: #52647d;
+  --brand: #1458c8; /* actions and links */
+  --brand-deep: #0d3f94; /* the edge under a pressable button */
+  --brand-soft: #e2ecfb;
   --brand-fg: #ffffff;
-  --omr: #e8542f; /* OMR print orange: bubbles, marks and streaks only */
-  --good: #17804b;
-  --good-soft: #dcf1e5;
-  --bad: #c23b3b;
-  --bad-soft: #fbe4e4;
-  --warn: #9a6700;
-  --warn-soft: #faefcf;
+  --omr: #1458c8; /* filled in: current page, progress, streaks */
+  --hi: #ffc53d; /* amber: XP, levels, runs of right answers */
+  --good: #0b7a47;
+  --good-soft: #d9f3e5;
+  --bad: #c62a1c;
+  --bad-soft: #fde5e1;
+  --warn: #8a5a00;
+  --warn-soft: #fff2cc;
+  --good-fill: #0e8a52;
+  --bad-fill: #d9372a;
+  --ring: #8197b1;
+  --panel: #103a72;
 }
 
 .dark {
-  --bg: #0c1222;
-  --surface: #131b30;
-  --surface-2: #1c2640;
-  --border: #29365a;
-  --text: #e8ecf6;
-  --muted: #98a3c0;
-  --brand: #8fa8ff;
-  --brand-soft: #1f2c55;
-  --brand-fg: #0b1230;
-  --omr: #ff7a55;
-  --good: #4cc784;
-  --good-soft: #14301f;
-  --bad: #ef7676;
-  --bad-soft: #3a1d22;
-  --warn: #e3b04b;
-  --warn-soft: #382c10;
+  --bg: #0e1a2b;
+  --surface: #17263b;
+  --surface-2: #203349;
+  --border: #35495f;
+  --text: #eef4fb;
+  --muted: #a7b8cc;
+  --brand: #7db1ff;
+  --brand-deep: #4b82d6;
+  --brand-soft: #1d3a61;
+  --brand-fg: #0e1a2b;
+  --omr: #7db1ff;
+  --good: #63dba0;
+  --good-soft: #143f36;
+  --bad: #ff9a8c;
+  --bad-soft: #4a2529;
+  --warn: #ffd76a;
+  --warn-soft: #40371f;
+  --ring: #6f88a5;
+  --panel: #133d76;
 }
 
 @theme inline {
@@ -52,6 +61,8 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-fg: var(--brand-fg);
   --color-omr: var(--omr);
+  --color-hi: var(--hi);
+  --color-panel: var(--panel);
   --color-good: var(--good);
   --color-good-soft: var(--good-soft);
   --color-bad: var(--bad);
@@ -59,12 +70,12 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
-  --font-serif: var(--font-read), ui-serif, Georgia, "Noto Serif Devanagari", serif;
-  /* Flatter, graded corners: small on controls, a little more on large panels. */
-  --radius-md: 0.25rem;
-  --radius-lg: 0.375rem;
-  --radius-xl: 0.5rem;
-  --radius-2xl: 0.625rem;
+  --font-display: var(--font-head), var(--font-ui), ui-rounded, system-ui, sans-serif;
+  /* Controls are softer than fields, panels softer still. */
+  --radius-md: 0.625rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
 }
 
 html {
@@ -78,7 +89,7 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 15px;
+  font-size: 16px;
   line-height: 1.55;
   -webkit-font-smoothing: antialiased;
 }
@@ -86,74 +97,246 @@ body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-sans);
-  letter-spacing: -0.015em;
+  font-family: var(--font-display);
+  line-height: 1.15;
   text-wrap: balance;
 }
 
-/* Reading text (questions, options, explanations, lessons) is set like a printed paper. */
-.read {
-  font-family: var(--font-serif);
-  line-height: 1.7;
-  max-width: 68ch;
+@layer components {
+  /* Questions and lessons: roomy, and Hindi papers get real Devanagari from the same family. */
+  .read {
+    line-height: 1.6;
+    max-width: 68ch;
+  }
+
+  /*
+   * The OMR bubble. Blank, it is asleep: just a printed letter in a circle.
+   * Give it a data-state and it wakes up: the two pseudo-elements are its eyes.
+   *   on     filled in, no verdict yet     cast   one of the A B C D characters
+   *   right  happy                         wrong  dizzy
+   * Set the size with --s. --px/--py (-1 to 1) point the pupils (see gaze.tsx).
+   */
+  .bubble {
+    --s: 2rem;
+    --c: var(--brand);
+    --on-c: var(--brand-fg);
+    --d: calc(var(--i, 0) * 45ms);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: var(--s);
+    height: var(--s);
+    border: 2px solid var(--ring);
+    border-radius: 999px;
+    font-family: var(--font-display);
+    font-size: calc(var(--s) * 0.46);
+    font-weight: 700;
+    line-height: 1;
+    color: var(--text);
+    background: var(--surface);
+  }
+  .bubble[data-state] {
+    padding-top: calc(var(--s) * 0.36);
+    border-color: var(--c);
+    background: var(--c);
+    color: var(--on-c);
+    font-size: calc(var(--s) * 0.4);
+    font-weight: 800;
+    animation: wake 0.42s cubic-bezier(0.3, 1.7, 0.5, 1) var(--d) backwards;
+  }
+  .bubble[data-state]::before,
+  .bubble[data-state]::after {
+    content: "";
+    position: absolute;
+    top: 17%;
+    width: 25%;
+    height: 29%;
+    border-radius: 50%;
+    background: radial-gradient(circle at calc(50% + var(--px, 0) * 18%) calc(52% + var(--py, 0) * 18%), #10233f 0 36%, #fff 40%);
+    /* Stepped, so the page repaints twice per blink instead of on every frame. */
+    animation: blink 4.6s step-end calc(1s + var(--i, 0) * 0.37s) infinite;
+  }
+  .bubble[data-state]::before {
+    left: 21%;
+  }
+  .bubble[data-state]::after {
+    right: 21%;
+  }
+  /* No letter to make room for: eyes sit in the middle. */
+  .bubble[data-state="on"]:empty::before,
+  .bubble[data-state="on"]:empty::after {
+    top: 34%;
+  }
+  .bubble[data-state="right"] {
+    --c: var(--good-fill);
+    --on-c: #fff;
+  }
+  .bubble[data-state="wrong"] {
+    --c: var(--bad-fill);
+    --on-c: #fff;
+  }
+  /* Happy: closed, smiling eyes. */
+  .bubble[data-state="right"]::before,
+  .bubble[data-state="right"]::after {
+    height: 16%;
+    top: 24%;
+    border: solid #fff;
+    border-width: max(2px, calc(var(--s) * 0.06)) max(2px, calc(var(--s) * 0.06)) 0;
+    border-radius: 99px 99px 0 0;
+    background: none;
+    animation: none;
+  }
+  /* Dizzy: two crosses. */
+  .bubble[data-state="wrong"]::before,
+  .bubble[data-state="wrong"]::after {
+    height: 25%;
+    border-radius: 0;
+    background:
+      linear-gradient(45deg, transparent 40%, #fff 40% 60%, transparent 60%),
+      linear-gradient(-45deg, transparent 40%, #fff 40% 60%, transparent 60%);
+    animation: none;
+  }
+
+  .dot {
+    display: inline-block;
+    width: 0.8rem;
+    height: 0.8rem;
+    border: 2px solid var(--ring);
+    border-radius: 999px;
+  }
+  .dot[data-on="true"] {
+    border-color: var(--omr);
+    background: var(--omr);
+  }
+
+  .cast-a { --c: #2f80ed; --on-c: #fff; }
+  .cast-b { --c: #e8553d; --on-c: #fff; }
+  .cast-c { --c: #ffb020; --on-c: #10233f; }
+  .cast-d { --c: #1f9d6b; --on-c: #fff; }
+
+  /* The sign-in cast shuts its eyes while someone types a password. */
+  body:has(input[type="password"]:focus) .shy .bubble::before,
+  body:has(input[type="password"]:focus) .shy .bubble::after {
+    height: 5%;
+    top: 34%;
+    background: var(--on-c);
+    animation: none;
+  }
+
+  /* The moment an answer lands. data-fresh is only set for an answer given just now. */
+  [data-fresh] .bubble[data-state="right"] {
+    animation: hop 0.75s cubic-bezier(0.3, 0.7, 0.4, 1);
+  }
+  [data-fresh] [data-verdict="wrong"] {
+    animation: shake 0.4s ease-in-out;
+  }
+
+  .burst {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0.55rem;
+    height: 0.55rem;
+    margin: -0.275rem;
+    border-radius: 99px;
+    pointer-events: none;
+    background: var(--c);
+    animation: burst 0.8s cubic-bezier(0.1, 0.7, 0.3, 1) both;
+  }
+
+  /* Buttons have a real edge, and sink onto it when pressed. */
+  .press {
+    box-shadow: 0 3px 0 var(--edge);
+    margin-bottom: 3px;
+    transition:
+      transform 0.08s,
+      box-shadow 0.08s,
+      background-color 0.15s;
+  }
+  .press:active:not(:disabled) {
+    transform: translateY(3px);
+    box-shadow: 0 0 0 var(--edge);
+  }
+
+  /* An answer row: hovering inks the outline, picking wakes its bubble. */
+  .answer {
+    border: 2px solid var(--border);
+    background: var(--surface);
+    transition:
+      border-color 0.15s,
+      background-color 0.15s,
+      transform 0.1s;
+  }
+  .answer:hover:not(:disabled) {
+    border-color: var(--brand);
+  }
+  .answer:active:not(:disabled) {
+    transform: scale(0.985);
+  }
+  .answer[data-verdict="on"] {
+    border-color: var(--brand);
+    background: var(--brand-soft);
+  }
+  .answer[data-verdict="right"] {
+    border-color: var(--good-fill);
+    background: var(--good-soft);
+  }
+  .answer[data-verdict="wrong"] {
+    border-color: var(--bad-fill);
+    background: var(--bad-soft);
+  }
+
+  .pop-in {
+    animation: pop-in 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both;
+  }
+  .turn-in {
+    animation: turn-in 0.32s ease-out both;
+  }
+  .grow-x {
+    transform-origin: left;
+    animation: grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  .loading-bubble {
+    animation: ink 1.6s calc(var(--i) * 0.2s) infinite;
+  }
 }
 
-/* The OMR bubble: an empty circle that fills with ink when chosen. */
-.bubble {
-  display: inline-grid;
-  place-items: center;
-  flex: none;
-  width: 1.75rem;
-  height: 1.75rem;
-  border: 1.5px solid var(--muted);
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--muted);
-  background: transparent;
-  transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+@keyframes wake {
+  from { transform: scale(0.3); }
 }
-.bubble[data-state="on"] {
-  background: var(--text);
-  border-color: var(--text);
-  color: var(--surface);
+@keyframes blink {
+  0%, 97% { transform: scaleY(1); }
+  94% { transform: scaleY(0.08); }
 }
-.bubble[data-state="right"] {
-  background: var(--good);
-  border-color: var(--good);
-  color: #fff;
+@keyframes hop {
+  0% { transform: scale(0.6); }
+  35% { transform: translateY(-55%) rotate(-10deg) scale(1.1); }
+  65% { transform: translateY(0) scale(1.15, 0.85); }
+  82% { transform: translateY(-14%) rotate(4deg); }
+  100% { transform: none; }
 }
-.bubble[data-state="wrong"] {
-  background: var(--bad);
-  border-color: var(--bad);
-  color: #fff;
+@keyframes shake {
+  20%, 60% { transform: translateX(-6px); }
+  40%, 80% { transform: translateX(6px); }
 }
-.dot {
-  display: inline-block;
-  width: 0.7rem;
-  height: 0.7rem;
-  border-radius: 999px;
-  border: 1.5px solid var(--muted);
+@keyframes burst {
+  from { transform: rotate(var(--a)) translateX(0.5rem) scale(1.2); }
+  70% { opacity: 1; }
+  to { transform: rotate(var(--a)) translateX(var(--r)) scale(0.4); opacity: 0; }
 }
-.dot[data-on="true"] {
-  background: var(--omr);
-  border-color: var(--omr);
+@keyframes pop-in {
+  from { transform: scale(0.94) translateY(8px); opacity: 0; }
 }
-
-/* The one orchestrated moment: last-14-days bubbles fill in once, left to right. */
-@keyframes fill-in {
-  from {
-    transform: scale(0.4);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
+@keyframes turn-in {
+  from { transform: perspective(1200px) rotateY(80deg); }
 }
-.fill-in {
-  animation: fill-in 0.35s cubic-bezier(0.2, 0.8, 0.3, 1) both;
-  animation-delay: calc(var(--i, 0) * 45ms);
+@keyframes grow-x {
+  from { transform: scaleX(0); }
+}
+@keyframes ink {
+  0%, 60%, 100% { background: var(--surface); color: var(--text); }
+  20%, 40% { background: var(--omr); color: var(--brand-fg); }
 }
 @keyframes shimmer {
   to {
@@ -167,7 +350,7 @@ h3 {
 }
 
 :focus-visible {
-  outline: 2px solid var(--omr);
+  outline: 3px solid var(--omr);
   outline-offset: 2px;
 }
 
@@ -210,8 +393,12 @@ h3 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
 }

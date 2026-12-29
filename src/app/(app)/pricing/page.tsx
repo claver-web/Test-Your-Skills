@@ -45,7 +45,7 @@ export default scoped(function PricingPage(_props: unknown, user) {
           {st.limit <= 30 ? (
             <ol className="flex gap-1.5" aria-label={`${st.used} of ${st.limit} used`}>
               {Array.from({ length: st.limit }, (_, i) => (
-                <li key={i} className="bubble !h-7 !w-7" style={i < st.used ? { background: "var(--omr)", borderColor: "var(--omr)" } : undefined} />
+                <li key={i} className="bubble [--c:var(--omr)] [--s:2.5rem]" data-state={i < st.used ? "on" : undefined} />
               ))}
             </ol>
           ) : (
@@ -60,11 +60,11 @@ export default scoped(function PricingPage(_props: unknown, user) {
         {!hasApiKey() && <p className="mt-3 text-sm text-warn">AI is switched off on this server, so nothing will be used until an AI key is added.</p>}
       </section>
 
-      <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
-        <section className="border-t-2 border-line pt-5">
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <section className="rounded-2xl bg-surface p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Free</h2>
-          <p className="mt-1 text-3xl font-extrabold tabular-nums">{rupees(0)}</p>
-          <ul className="mt-5 space-y-2.5 text-[15px]">
+          <p className="mt-1 font-display text-5xl font-extrabold tabular-nums">{rupees(0)}</p>
+          <ul className="mt-5 space-y-2.5 text-base">
             {FREE.map((f) => (
               <li key={f} className="flex gap-3">
                 <span className="dot mt-1.5 shrink-0" aria-hidden />
@@ -75,16 +75,16 @@ export default scoped(function PricingPage(_props: unknown, user) {
           {!st.pro && <p className="mt-6 text-sm font-semibold text-muted">Your current plan</p>}
         </section>
 
-        <section className="border-t-2 border-ink pt-5">
+        <section className="rounded-2xl border-2 border-brand bg-surface p-6 sm:p-8">
           <h2 className="text-2xl font-bold">Pro</h2>
-          <p className="mt-1 text-3xl font-extrabold tabular-nums">
+          <p className="mt-1 font-display text-5xl font-extrabold tabular-nums">
             {rupees(PRICES.monthly.rupees)}
             <span className="text-base font-medium text-muted"> a month</span>
           </p>
           <p className="mt-0.5 text-sm text-muted">
             or {rupees(PRICES.yearly.rupees)} a year{yearlySaving > 0 ? `, which saves ${yearlySaving}%` : ""}
           </p>
-          <ul className="mt-5 space-y-2.5 text-[15px]">
+          <ul className="mt-5 space-y-2.5 text-base">
             {PRO.map((f) => (
               <li key={f} className="flex gap-3">
                 <span className="dot mt-1.5 shrink-0" data-on="true" aria-hidden />

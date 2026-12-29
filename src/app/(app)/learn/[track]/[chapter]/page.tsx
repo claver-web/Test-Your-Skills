@@ -54,7 +54,7 @@ async function ChapterPage({ params }: { params: Promise<{ track: string; chapte
           source={lesson.source}
           backHref={backHref}
           nextHref={next ? `/learn/${tid}/${next.id}` : backHref}
-          nextLabel={next ? `Next: ${next.title} →` : "Back to map"}
+          nextLabel={next ? `Next: ${next.title}` : "Back to map"}
         />
       ) : (
         <LessonPrep chapterId={cid} title={ch.title} emoji={ch.emoji} />

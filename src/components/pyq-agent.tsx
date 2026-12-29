@@ -27,7 +27,7 @@ interface Source {
   url: string;
 }
 
-const field = "w-full rounded-lg border border-line bg-bg px-3 py-2 text-sm outline-none focus:border-brand";
+const field = "w-full rounded-md border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand";
 const EXAMPLES = ["SSC CGL", "UPSC Prelims", "IBPS PO", "RRB NTPC", "SBI Clerk", "SSC CHSL"];
 const L = (i: number) => String.fromCharCode(65 + i);
 

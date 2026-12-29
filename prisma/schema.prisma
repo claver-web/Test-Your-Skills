@@ -1,0 +1,92 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id         String         @id
+  email      String
+  name       String
+  image      String?
+  createdAt  DateTime       @default(now())
+  proUntil   DateTime?
+  usageMonth String
+  usageUsed  Int            @default(0)
+  orders     Order[]
+  payments   Payment[]
+  quizState  UserQuizState?
+  uploadJobs UploadJob[]
+
+  @@index([email])
+}
+
+model Order {
+  id          String    @id
+  userId      String
+  price       String
+  amountPaise Int
+  createdAt   DateTime  @default(now())
+  account     Account   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  payments    Payment[]
+
+  @@index([userId])
+}
+
+model Payment {
+  id      String   @id
+  orderId String
+  userId  String
+  price   String
+  at      DateTime @default(now())
+  order   Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  account Account  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([orderId])
+}
+
+model UserQuizState {
+  userId    String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+  account   Account  @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UploadJob {
+  id         String   @id
+  userId     String
+  name       String
+  hints      Json
+  useAi      Boolean  @default(false)
+  pages      Int
+  partSize   Int
+  parts      Int
+  nextPart   Int      @default(0)
+  added      Int      @default(0)
+  found      Int      @default(0)
+  duplicates Int      @default(0)
+  method     String   @default("text")
+  warnings   Json
+  answerKey  String   @default("")
+  geminiFile Json?
+  pdfData    Bytes?
+  status     String   @default("running")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  account    Account  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+}
+
+/// Preserves any pre-Prisma `examprep_state` table for seamless migration without schema-push conflicts.
+model LegacyState {
+  key   String @id
+  value Json
+
+  @@map("examprep_state")
+}
