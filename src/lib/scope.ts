@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { CatalogChanges } from "./catalog";
 import type { DB } from "./types";
 
 /**
@@ -13,6 +14,8 @@ interface RequestScope {
   dbGeneration: number;
   dbRevision: number;
   dbExists: boolean;
+  /** Questions to add to or take out of the shared bank when the request ends. */
+  catalog: CatalogChanges;
   appStates: Map<string, { value: unknown; revision: number; exists: boolean; dirty: boolean }>;
 }
 
@@ -20,7 +23,7 @@ const g = globalThis as unknown as { __scope?: AsyncLocalStorage<RequestScope> }
 const als = (g.__scope ??= new AsyncLocalStorage<RequestScope>());
 
 export const runAs = <T>(userId: string, fn: () => T): T =>
-  als.run({ userId, dbGeneration: 0, dbRevision: 0, dbExists: false, appStates: new Map() }, fn);
+  als.run({ userId, dbGeneration: 0, dbRevision: 0, dbExists: false, catalog: { add: [], hide: [] }, appStates: new Map() }, fn);
 
 export function currentUserId(): string {
   const scope = als.getStore();
@@ -35,6 +38,19 @@ export function setCurrentUserDB(userId: string, db: DB, revision: number, exist
   scope.dbDirty = false;
   scope.dbRevision = revision;
   scope.dbExists = exists;
+}
+
+export function pendingCatalog(): CatalogChanges {
+  const scope = als.getStore();
+  if (!scope) throw new Error("No signed-in user for this request.");
+  return scope.catalog;
+}
+
+/** Hand over the collected changes and start a new collection. */
+export function takePendingCatalog(): CatalogChanges {
+  const taken = pendingCatalog();
+  als.getStore()!.catalog = { add: [], hide: [] };
+  return taken;
 }
 
 export function currentUserDB(): DB | undefined {

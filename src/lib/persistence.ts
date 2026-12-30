@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { CATALOG_KEY, loadCatalog, saveCatalog, withoutCatalog } from "./catalog";
 import { requireDatabase } from "./data-dir";
 import type { DB } from "./types";
 import {
@@ -13,10 +14,12 @@ import {
   dirtyCurrentAppStates,
   markCurrentAppStateSaved,
   markCurrentUserDBSaved,
+  pendingCatalog,
   setCurrentAppState,
+  takePendingCatalog,
 } from "./scope";
 
-const STATE_KEYS = ["community", "shared"] as const;
+const STATE_KEYS = ["shared"] as const;
 
 const stateConflict = () => new Error("Data changed during this request. Reload the page and retry.");
 const isUniqueConstraint = (error: unknown) =>
@@ -26,8 +29,9 @@ export async function initializePersistence(userId: string): Promise<void> {
   const prisma = requireDatabase();
   const [userState, globalStates] = await Promise.all([
     prisma.userQuizState.findUnique({ where: { userId } }),
-    prisma.appState.findMany({ where: { key: { in: [...STATE_KEYS] } } }),
+    prisma.appState.findMany({ where: { key: { in: [...STATE_KEYS, CATALOG_KEY] } } }),
   ]);
+  await loadCatalog(globalStates.find((s) => s.key === CATALOG_KEY)?.revision ?? 0);
   const { hydrateUserDB } = await import("./db");
   hydrateUserDB(userId, userState?.data as DB | undefined, userState?.revision ?? 0, !!userState);
   const byKey = new Map(globalStates.map((state) => [state.key, state]));
@@ -55,11 +59,13 @@ export async function flushPersistence(userId: string): Promise<void> {
     const persistUserDB = !!db && currentUserDBIsDirty();
     const dbGeneration = currentUserDBGeneration();
     const appStates = dirtyCurrentAppStates();
-    if (!persistUserDB && appStates.length === 0) return;
+    const catalog = takePendingCatalog();
+    const persistCatalog = catalog.add.length + catalog.hide.length > 0;
+    if (!persistUserDB && !persistCatalog && appStates.length === 0) return;
 
     await prisma.$transaction(async (tx) => {
       if (persistUserDB && db) {
-        const data = JSON.parse(JSON.stringify(db)) as Prisma.InputJsonValue;
+        const data = JSON.parse(JSON.stringify({ ...db, questions: withoutCatalog(db.questions) })) as Prisma.InputJsonValue;
         if (currentUserDBExists()) {
           const result = await tx.userQuizState.updateMany({
             where: { userId, revision: currentUserDBRevision() },
@@ -93,12 +99,13 @@ export async function flushPersistence(userId: string): Promise<void> {
           }
         }
       }
-    });
+      if (persistCatalog) await saveCatalog(tx, catalog, userId);
+    }, { timeout: 30_000 });
 
     if (persistUserDB) markCurrentUserDBSaved(dbGeneration);
     for (const [key, state] of appStates) markCurrentAppStateSaved(key, state);
   }
-  if (currentUserDBIsDirty() || dirtyCurrentAppStates().length > 0) {
+  if (currentUserDBIsDirty() || dirtyCurrentAppStates().length > 0 || pendingCatalog().add.length + pendingCatalog().hide.length > 0) {
     throw new Error("Data kept changing while this request was being saved. Please retry.");
   }
 }

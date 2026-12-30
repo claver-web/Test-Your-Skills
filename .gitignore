@@ -13,3 +13,7 @@ next-env.d.ts
 
 # Google OAuth client secret downloads
 client_secret*.json
+
+# Question files stay off GitHub; they are added to the database at /admin/mcqs
+*MCQs*.json
+content/

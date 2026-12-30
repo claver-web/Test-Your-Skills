@@ -1,0 +1,136 @@
+import type { Prisma } from "@prisma/client";
+import { requireDatabase } from "./data-dir";
+import type { Question } from "./types";
+
+/**
+ * The question bank in PostgreSQL (tables Subject, Topic and Mcq). Every account practises from it, and it grows as users
+ * add questions. Each server keeps a copy in memory and only fetches what changed, using a counter that every write raises.
+ */
+export const BANK_DOC_ID = "bank";
+export const COMMUNITY_DOC_ID = "community";
+export const isCatalogDoc = (docId: string | null) => docId === BANK_DOC_ID || docId === COMMUNITY_DOC_ID;
+
+export const CATALOG_KEY = "mcq-revision";
+/** Rows saved by a slow transaction can carry an older time than ones already seen, so look back a little. */
+const OVERLAP_MS = 2 * 60_000;
+const PAGE = 5000;
+
+const cache = { revision: -1, since: new Date(0), byId: new Map<string, Question>(), list: [] as readonly Question[] };
+let loading: Promise<void> | null = null;
+
+const include = { subject: { select: { name: true } }, topic: { select: { name: true } } } satisfies Prisma.McqInclude;
+type Row = Prisma.McqGetPayload<{ include: typeof include }>;
+
+// Frozen because every request shares these objects.
+const toQuestion = (r: Row): Question =>
+  Object.freeze({
+    id: r.id,
+    hash: r.hash,
+    text: r.text,
+    options: r.options,
+    answerIndex: r.answerIndex,
+    explanation: r.explanation,
+    subject: r.subject.name,
+    topic: r.topic.name,
+    difficulty: r.difficulty as Question["difficulty"],
+    exam: r.exam,
+    year: r.year,
+    source: r.source as Question["source"],
+    docId: r.ownerName ? COMMUNITY_DOC_ID : BANK_DOC_ID,
+    sourceName: r.sourceName,
+    sourceUrl: r.sourceUrl,
+    answerFromSource: r.answerFromSource,
+    ...(r.ownerName ? { community: { ownerId: r.ownerId ?? "", ownerName: r.ownerName, access: "free" as const } } : {}),
+    createdAt: r.createdAt.toISOString(),
+  });
+
+async function refresh(revision: number): Promise<void> {
+  const { mcq } = requireDatabase();
+  const from = new Date(cache.since.getTime() - OVERLAP_MS);
+  let newest = cache.since;
+  for (let after: string | undefined; ; ) {
+    const rows = await mcq.findMany({ where: { updatedAt: { gte: from } }, include, orderBy: { id: "asc" }, take: PAGE, ...(after ? { cursor: { id: after }, skip: 1 } : {}) });
+    for (const r of rows) {
+      if (r.hidden) cache.byId.delete(r.id);
+      else cache.byId.set(r.id, toQuestion(r));
+      if (r.updatedAt > newest) newest = r.updatedAt;
+    }
+    if (rows.length < PAGE) break;
+    after = rows[rows.length - 1].id;
+  }
+  cache.list = [...cache.byId.values()];
+  cache.since = newest;
+  cache.revision = revision;
+}
+
+/** Make sure this server's copy is at least as new as `revision`. */
+export async function loadCatalog(revision: number): Promise<void> {
+  while (cache.revision < revision) {
+    loading ??= refresh(revision).finally(() => {
+      loading = null;
+    });
+    await loading;
+  }
+}
+
+export const catalogQuestions = (): readonly Question[] => cache.list;
+
+/** An account's own questions together with the bank, without repeating ones it already has. */
+export function withCatalog(stored: Question[]): Question[] {
+  const own = withoutCatalog(stored);
+  const ids = new Set(own.map((q) => q.id));
+  const hashes = new Set(own.map((q) => q.hash));
+  return [...own, ...cache.list.filter((q) => !ids.has(q.id) && !hashes.has(q.hash))];
+}
+export const withoutCatalog = (all: Question[]): Question[] => all.filter((q) => !isCatalogDoc(q.docId));
+
+export interface CatalogChanges {
+  add: Question[];
+  hide: { ids: string[]; anyOwner: boolean }[];
+}
+
+/** Write to the bank inside the caller's transaction. Questions already in it are skipped. Returns how many were new. */
+export async function saveCatalog(tx: Prisma.TransactionClient, { add, hide }: CatalogChanges, userId: string): Promise<number> {
+  let changed = 0;
+  for (const h of hide) changed += (await tx.mcq.updateMany({ where: { id: { in: h.ids }, hidden: false, ...(h.anyOwner ? {} : { ownerId: userId }) }, data: { hidden: true } })).count;
+
+  let added = 0;
+  if (add.length) {
+    const names = [...new Set(add.map((q) => q.subject))];
+    await tx.subject.createMany({ data: names.map((name) => ({ name })), skipDuplicates: true });
+    const subjects = new Map((await tx.subject.findMany({ where: { name: { in: names } } })).map((s) => [s.name, s.id]));
+    const topicKey = (subjectId: number, name: string) => `${subjectId}|${name}`;
+    const wanted = new Map(add.map((q) => [topicKey(subjects.get(q.subject)!, q.topic), { subjectId: subjects.get(q.subject)!, name: q.topic }]));
+    await tx.topic.createMany({ data: [...wanted.values()], skipDuplicates: true });
+    const topics = new Map((await tx.topic.findMany({ where: { subjectId: { in: [...subjects.values()] } } })).map((t) => [topicKey(t.subjectId, t.name), t.id]));
+
+    // Someone who deleted a question and adds it again gets it back.
+    changed += (await tx.mcq.updateMany({ where: { hash: { in: add.map((q) => q.hash) }, hidden: true, ownerId: userId }, data: { hidden: false } })).count;
+    added = (
+      await tx.mcq.createMany({
+        skipDuplicates: true,
+        data: add.map((q) => ({
+          id: q.id,
+          hash: q.hash,
+          text: q.text,
+          options: q.options,
+          answerIndex: q.answerIndex,
+          explanation: q.explanation,
+          subjectId: subjects.get(q.subject)!,
+          topicId: topics.get(topicKey(subjects.get(q.subject)!, q.topic))!,
+          difficulty: q.difficulty,
+          exam: q.exam,
+          year: q.year,
+          source: q.source,
+          sourceName: q.sourceName,
+          sourceUrl: q.sourceUrl,
+          answerFromSource: q.answerFromSource,
+          ownerId: q.community?.ownerId ?? null,
+          ownerName: q.community?.ownerName ?? null,
+        })),
+      })
+    ).count;
+  }
+  if (changed + added > 0) await tx.appState.upsert({ where: { key: CATALOG_KEY }, create: { key: CATALOG_KEY, value: {}, revision: 1 }, update: { revision: { increment: 1 } } });
+  return added;
+}

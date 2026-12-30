@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
 import { contribute, isShareable, ownerLabel } from "./community";
+import { isCatalogDoc, withCatalog } from "./catalog";
 import { emptyLearn } from "./learn-types";
 import { currentUserDB, currentUserId, markCurrentUserDBDirty, setCurrentUserDB } from "./scope";
 import type { DB, Question, QuestionFilters } from "./types";
@@ -42,6 +43,8 @@ export function hydrateUserDB(userId: string, value: DB | null | undefined, revi
   setCurrentUserDB(userId, {
     ...empty(),
     ...parsed,
+    questions: withCatalog(parsed.questions ?? []),
+    documents: (parsed.documents ?? []).filter((d) => !d.community),
     learn: { ...emptyLearn(), ...(parsed.learn ?? {}) },
     settings: { ...empty().settings, ...(parsed.settings ?? {}) },
   }, revision, exists);
@@ -174,7 +177,7 @@ export function addQuestions(items: Omit<Question, "id" | "hash" | "createdAt">[
     const seen = new Set(db.questions.map((q) => q.hash));
     const added: Question[] = [];
     let duplicates = 0;
-    let room = MAX_OWN_QUESTIONS - db.questions.filter((q) => q.docId !== "community").length;
+    let room = MAX_OWN_QUESTIONS - db.questions.filter((q) => !isCatalogDoc(q.docId)).length;
     for (const it of items) {
       if (!fits(it)) continue;
       if (room <= 0) break;

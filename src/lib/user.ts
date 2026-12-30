@@ -8,7 +8,6 @@ import { friendlyError } from "./ai";
 import { PlanLimitError } from "./plans";
 import { verifyToken } from "./mobile-auth";
 import { runAs } from "./scope";
-import { syncCommunity } from "./community";
 import { syncShared } from "./shared";
 import { initializePersistence, flushPersistence } from "./persistence";
 
@@ -49,7 +48,6 @@ export function authed<C = unknown>(handler: (req: Request, ctx: C) => Promise<R
       return await runAs(user.id, async () => {
         await initializePersistence(user.id);
         syncShared();
-        syncCommunity();
         try {
           return await handler(req, ctx);
         } finally {
@@ -71,7 +69,6 @@ export function scoped<P = unknown>(render: (props: P, user: Account) => ReactNo
     return runAs(user.id, async () => {
       await initializePersistence(user.id);
       syncShared();
-      syncCommunity();
       try {
         return await render(props, user);
       } finally {

@@ -1,4 +1,4 @@
-import { catalogQuestions, COMMUNITY_DOC_ID } from "./community";
+import { catalogQuestions } from "./catalog";
 import { getDB, mutate, uid } from "./db";
 import { currentUserId } from "./scope";
 import { getAppState, setAppState } from "./persistence";
@@ -111,14 +111,11 @@ export function syncShared(): void {
       for (const q of d.questions) if (q.docId === doc.id && !keep.has(q.id)) drop.add(q.id);
       for (const q of p.questions) {
         const existing = byId.get(q.id);
-        if (existing) {
-          existing.docId = doc.id;
-          existing.hash = q.hash;
-        } else {
-          const copy = { ...q, docId: doc.id, sourceName: p.title };
-          d.questions.push(copy);
-          byId.set(q.id, copy);
-        }
+        // Bank questions are shared between requests, so take a copy instead of changing one.
+        const copy = existing ? { ...existing, docId: doc.id, hash: q.hash } : { ...q, docId: doc.id, sourceName: p.title };
+        if (existing) d.questions[d.questions.indexOf(existing)] = copy;
+        else d.questions.push(copy);
+        byId.set(q.id, copy);
         drop.delete(q.id);
       }
       doc.name = p.title;
@@ -131,7 +128,7 @@ export function syncShared(): void {
       for (const q of catalogQuestions()) {
         if (!drop.delete(q.id)) continue;
         const existing = byId.get(q.id);
-        if (existing) Object.assign(existing, q, { docId: COMMUNITY_DOC_ID });
+        if (existing) d.questions[d.questions.indexOf(existing)] = q;
       }
     }
     if (drop.size) {
@@ -142,7 +139,6 @@ export function syncShared(): void {
       for (const s of d.sessions) s.questionIds = s.questionIds.filter((q) => !drop.has(q));
       d.sessions = d.sessions.filter((s) => s.questionIds.length > 0);
     }
-    delete d.communitySig;
     d.sharedSig = sig;
   });
 }

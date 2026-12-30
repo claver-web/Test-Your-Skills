@@ -1,6 +1,8 @@
-import { authed } from "@/lib/user";
+import { authed, currentUser } from "@/lib/user";
 import { z } from "zod";
-import { mutate } from "@/lib/db";
+import { isAdmin } from "@/lib/accounts";
+import { isCatalogDoc } from "@/lib/catalog";
+import { getDB, mutate } from "@/lib/db";
 import { retract } from "@/lib/community";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +37,12 @@ async function PATCHHandler(req: Request, ctx: { params: Promise<{ id: string }>
 
 async function DELETEHandler(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  retract([id]); // only removes it from the community pool when this account added it
+  const user = await currentUser();
+  const admin = !!user && isAdmin(user);
+  const q = getDB().questions.find((x) => x.id === id);
+  // Without this it would look deleted and come back on the next page.
+  if (q && isCatalogDoc(q.docId) && !admin && q.community?.ownerId !== user?.id) return Response.json({ error: "This question is shared with everyone, so only the person who added it can delete it." }, { status: 403 });
+  retract([id], admin);
   mutate((db) => {
     db.questions = db.questions.filter((q) => q.id !== id);
     db.bookmarks = db.bookmarks.filter((x) => x !== id);

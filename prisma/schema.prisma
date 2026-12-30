@@ -22,6 +22,7 @@ model Account {
   payments   Payment[]
   quizState  UserQuizState?
   uploadJobs UploadJob[]
+  mcqs       Mcq[]
 
   @@index([email])
 }
@@ -107,4 +108,56 @@ model AppState {
   value    Json
   revision Int      @default(0)
   updatedAt DateTime @updatedAt
+}
+
+model Subject {
+  id     Int     @id @default(autoincrement())
+  name   String  @unique
+  topics Topic[]
+  mcqs   Mcq[]
+}
+
+model Topic {
+  id        Int     @id @default(autoincrement())
+  name      String
+  subjectId Int
+  subject   Subject @relation(fields: [subjectId], references: [id])
+  mcqs      Mcq[]
+
+  @@unique([subjectId, name])
+}
+
+/// The question bank every account practises from: past papers added by the owner, and questions users add.
+model Mcq {
+  id               String   @id
+  /// Fingerprint of the question and its options, so the same question is stored once.
+  hash             String   @unique
+  text             String
+  options          String[]
+  answerIndex      Int
+  explanation      String   @default("")
+  subjectId        Int
+  topicId          Int
+  difficulty       String
+  exam             String?
+  year             Int?
+  source           String
+  sourceName       String   @default("")
+  sourceUrl        String?
+  answerFromSource Boolean  @default(false)
+  /// Who added it. Empty for the owner's past papers.
+  ownerId          String?
+  ownerName        String?
+  /// Hidden questions stay in the table but nobody sees them.
+  hidden           Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  subject          Subject  @relation(fields: [subjectId], references: [id])
+  topic            Topic    @relation(fields: [topicId], references: [id])
+  owner            Account? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+
+  @@index([subjectId, topicId])
+  @@index([exam, year])
+  @@index([ownerId])
+  @@index([updatedAt])
 }

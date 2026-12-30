@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { AdminPapers } from "@/components/admin-papers";
-import { PageHeader } from "@/components/ui";
+import Link from "next/link";
+import { PageHeader, button } from "@/components/ui";
 import { isAdmin } from "@/lib/accounts";
 import { getDB } from "@/lib/db";
 import { listPapers } from "@/lib/shared";
@@ -19,7 +20,7 @@ function AdminPage(_: unknown, user: Parameters<typeof isAdmin>[0]) {
     .map((d) => ({ id: d.id, name: d.name, questionCount: d.questionCount, uploadedAt: d.uploadedAt, paperId: byDoc.get(d.id) ?? null }));
   return (
     <>
-      <PageHeader title="Sample papers" subtitle="Uploaded questions are already available to everyone. Publish a PDF here to group its questions as a sample paper." />
+      <PageHeader title="Sample papers" subtitle="Uploaded questions are already available to everyone. Publish a PDF here to group its questions as a sample paper." actions={<Link href="/admin/mcqs" className={button("primary")}>Question bank</Link>} />
       <AdminPapers
         docs={docs}
         papers={listPapers().map((p) => ({ id: p.id, title: p.title, count: p.questions.length, publishedAt: p.publishedAt }))}
