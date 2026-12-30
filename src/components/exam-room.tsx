@@ -122,7 +122,7 @@ export function ExamRoom({ view }: { view: SessionView }) {
   const done = answered + (picked !== null ? 1 : 0);
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="sticky top-0 z-10 bg-panel text-white">
+      <header className="sticky top-0 z-10 border-b border-line bg-[#07153a]/95 text-white backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <h1 className="truncate text-xl font-bold">{session.title}</h1>
@@ -131,10 +131,10 @@ export function ExamRoom({ view }: { view: SessionView }) {
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <div role="timer" aria-label="Time left" className={cx("rounded-full px-4 py-1 font-display text-xl font-bold tabular-nums", left <= 60 ? "bg-white text-bad dark:text-[#c62a1c]" : "bg-white/15")}>
+            <div role="timer" aria-label="Time left" className={cx("rounded-full px-4 py-1 font-display text-xl font-bold tabular-nums", left <= 60 ? "bg-bad-soft text-bad" : "bg-surface text-hi ring-1 ring-line")}>
               {clock(left)}
             </div>
-            <button type="button" onClick={() => setLeaving(true)} className="rounded-full border-2 border-white/60 px-4 py-1.5 font-bold hover:bg-white/15">
+            <button type="button" onClick={() => setLeaving(true)} className="rounded-full border border-line px-4 py-1.5 font-bold hover:bg-white/15">
               Exit
             </button>
           </div>

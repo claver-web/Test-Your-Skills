@@ -1,14 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bubble, Cast } from "./bubble";
-import { Gaze } from "./gaze";
+import { Bubble } from "./bubble";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
 export const btn = {
   base: "inline-flex items-center justify-center gap-2 rounded-full px-5 py-2 text-center text-[15px] font-bold leading-6 transition disabled:opacity-50 disabled:cursor-not-allowed",
-  primary: "press bg-brand text-brand-fg [--edge:var(--brand-deep)] hover:brightness-110",
-  secondary: "press border-2 border-line bg-surface text-ink [--edge:var(--border)] hover:bg-surface-2",
+  primary: "press bg-fill text-brand-fg hover:brightness-110",
+  secondary: "press border border-line bg-surface text-ink hover:bg-surface-2",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
   danger: "border-2 border-bad/40 text-bad hover:bg-bad-soft",
 };
@@ -20,9 +19,11 @@ export function Card({ children, className }: { children: ReactNode; className?:
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <h1 className="text-4xl font-extrabold leading-none sm:text-5xl">{title}</h1>
+    <header className="relative mb-7 flex flex-wrap items-center justify-between gap-4 border-b border-line/70 pb-6 pt-2">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/art/dome.webp" alt="" width={466} height={420} className="pointer-events-none absolute -right-2 bottom-0 -z-10 h-32 w-auto opacity-50 sm:h-40" />
+      <div className="max-w-[78%] border-l-4 border-hi pl-4">
+        <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{title}</h1>
         {subtitle && <p className="mt-2 max-w-2xl text-[17px] leading-snug text-muted">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap gap-2">{actions}</div>}
@@ -58,9 +59,8 @@ export function Stat({ label, value, hint }: { label: string; value: ReactNode; 
 export function Empty({ title, body, href, cta }: { title: string; body: string; href?: string; cta?: string }) {
   return (
     <div className="rounded-2xl bg-surface p-8 text-left sm:p-10">
-      <Gaze>
-        <Cast size="3rem" className="mb-5" />
-      </Gaze>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/art/target.webp" alt="" width={72} height={72} className="mb-4" />
       <h2 className="text-2xl font-bold">{title}</h2>
       <p className="mt-1.5 max-w-md text-base text-muted">{body}</p>
       {href && cta && (
@@ -160,7 +160,7 @@ export function DailyChart({ data }: { data: { date: string; attempted: number; 
 export const fmtTime = (s: number) => (s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 export const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
-/** Last N days as an OMR row: the bubble is awake for every day with practice. */
+/** Last N days as an row of circles, filled for every day with practice. */
 export function BubbleRow({ data }: { data: { date: string; attempted: number; correct: number }[] }) {
   return (
     <div>
@@ -169,7 +169,7 @@ export function BubbleRow({ data }: { data: { date: string; attempted: number; c
           const acc = d.attempted ? Math.round((d.correct / d.attempted) * 100) : 0;
           return (
             <li key={d.date} className="flex flex-col items-center gap-1" title={d.attempted ? `${d.date}: ${d.correct} of ${d.attempted} correct` : `${d.date}: no practice`}>
-              <Bubble state={d.attempted ? "on" : undefined} i={i} size="2.75rem" className="[--c:var(--omr)]" />
+              <Bubble state={d.attempted ? "on" : undefined} i={i} size="2.75rem" />
               <span className="sr-only">{d.attempted ? `${acc}% correct` : "no practice"}</span>
               <span className="text-[13px] tabular-nums text-muted">{d.date.slice(8)}</span>
             </li>

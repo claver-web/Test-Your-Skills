@@ -1,5 +1,6 @@
 "use client";
 
+import { BRAND_NAME } from "@/lib/brand";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { button } from "./ui";
@@ -49,7 +50,7 @@ export function UpgradeButtons({ options, name, email, renew }: { options: { id:
         order_id: order.orderId,
         amount: order.amount,
         currency: order.currency,
-        name: "ExamPrep AI",
+        name: BRAND_NAME,
         description: order.description,
         prefill: { name, email },
         theme: { color: "#1e3fa8" },

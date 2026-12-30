@@ -4,7 +4,9 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View,
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Md } from "@/components/md";
 import { Reveal, TypingDots } from "@/components/motion";
-import { Bubble, Button, Row, Txt } from "@/components/ui";
+import { RequireAuth } from "@/components/guard";
+import { BackButton } from "@/components/question";
+import { Backdrop, Button, Row, Txt } from "@/components/ui";
 import { ApiError, streamNdjson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { BODY, useTheme } from "@/lib/theme";
@@ -18,7 +20,7 @@ type ChatEvent = { t: "text"; v: string } | { t: "status"; v: string } | { t: "l
 
 const SUGGESTIONS = ["What are my weak topics? Make me a plan.", "Make a 10-question quiz on my weakest subject", "How do I avoid negative marking?", "Give me a 30-day revision plan for SSC CGL"];
 
-export default function Guru() {
+function Guru() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const { refresh } = useAuth();
@@ -71,10 +73,11 @@ export default function Guru() {
   );
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 10, backgroundColor: t.surface }}>
-        <Row style={{ justifyContent: "space-between" }}>
-          <Bubble letter="G" state="on" fill={t.hi} size={48} delay={0} />
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <Backdrop />
+      <View style={{ paddingTop: insets.top + 12, paddingHorizontal: 16, paddingBottom: 12, borderBottomWidth: 1, borderBottomColor: t.border }}>
+        <Row style={{ gap: 12 }}>
+          <BackButton label="Back" onPress={() => (router.canGoBack() ? router.back() : router.replace("/"))} />
           <View style={{ flex: 1 }}>
             <Txt size={24} weight="800">
               Guru
@@ -100,7 +103,7 @@ export default function Guru() {
         )}
         {msgs.map((m, i) => (
           <Reveal key={i} style={{ alignItems: m.role === "user" ? "flex-end" : "flex-start" }}>
-            <View style={{ maxWidth: "92%", borderRadius: 18, padding: 12, gap: 8, backgroundColor: m.role === "user" ? t.brand : t.surface, borderWidth: m.role === "user" ? 0 : 1, borderColor: t.border }}>
+            <View style={{ maxWidth: "92%", borderRadius: 18, padding: 12, gap: 8, backgroundColor: m.role === "user" ? t.fill : t.surface, borderWidth: m.role === "user" ? 0 : 1, borderColor: t.border }}>
               {m.role === "user" ? (
                 <Txt style={{ color: t.brandFg }}>{m.content}</Txt>
               ) : m.content ? (
@@ -117,7 +120,7 @@ export default function Guru() {
         {busy && status && msgs[msgs.length - 1]?.content ? <Txt size={12} color="muted">{status}</Txt> : null}
       </ScrollView>
 
-      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end", padding: 12, backgroundColor: t.surface }}>
+      <View style={{ flexDirection: "row", gap: 8, alignItems: "flex-end", padding: 12, paddingBottom: insets.bottom + 12, backgroundColor: "#07153a", borderTopWidth: 1, borderTopColor: "#1a2f66" }}>
         <TextInput
           value={input}
           onChangeText={setInput}
@@ -132,5 +135,13 @@ export default function Guru() {
         </View>
       </View>
     </KeyboardAvoidingView>
+  );
+}
+
+export default function GuruScreen() {
+  return (
+    <RequireAuth>
+      <Guru />
+    </RequireAuth>
   );
 }

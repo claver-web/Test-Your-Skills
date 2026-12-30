@@ -154,7 +154,7 @@ export function PyqAgent({ hasKey }: { hasKey: boolean }) {
       {busy && (
         <div className="mt-4 rounded-xl bg-surface-2 p-4 text-sm" aria-live="polite">
           <div className="mb-2 flex items-center gap-2 font-medium">
-            <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-brand" /> Agent working (this can take 1–3 minutes)
+            <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-fill" /> Agent working (this can take 1–3 minutes)
           </div>
           <ul className="space-y-0.5 text-muted">
             {log.map((l, i) => (
@@ -208,7 +208,7 @@ export function PyqAgent({ hasKey }: { hasKey: boolean }) {
                 {results.map((q, i) => (
                   <li key={i} className="rounded-xl border border-line p-3">
                     <div className="flex items-start gap-3">
-                      <input type="checkbox" className="mt-1 accent-[var(--brand)]" checked={chosen.has(i)} onChange={() => setChosen((c) => (c.has(i) ? new Set([...c].filter((x) => x !== i)) : new Set(c).add(i)))} aria-label={`Select question ${i + 1}`} />
+                      <input type="checkbox" className="mt-1 accent-[var(--fill)]" checked={chosen.has(i)} onChange={() => setChosen((c) => (c.has(i) ? new Set([...c].filter((x) => x !== i)) : new Set(c).add(i)))} aria-label={`Select question ${i + 1}`} />
                       <div className="min-w-0 flex-1">
                         <div className="mb-1 flex flex-wrap gap-1.5">
                           {(q.exam || q.year) && <Badge tone="warn">{[q.exam, q.year].filter(Boolean).join(" ")}</Badge>}

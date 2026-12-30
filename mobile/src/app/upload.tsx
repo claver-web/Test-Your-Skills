@@ -164,7 +164,7 @@ function Upload() {
       {busy && (
         <View style={{ gap: 6 }}>
           <View style={{ height: 8, borderRadius: 4, backgroundColor: t.surface2, overflow: "hidden" }}>
-            <View style={{ height: 8, width: `${Math.max(pct, 4)}%`, backgroundColor: t.brand }} />
+            <View style={{ height: 8, width: `${Math.max(pct, 4)}%`, backgroundColor: t.fill }} />
           </View>
           <Txt size={12} color="muted">
             {job ? `${job.added} questions saved so far. Keep the app open until reading finishes.` : "Keep the app open."}

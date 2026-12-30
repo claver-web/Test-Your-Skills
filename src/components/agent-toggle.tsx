@@ -43,7 +43,7 @@ export function AgentToggle({ initial, agentCount }: { initial: boolean; agentCo
         aria-label="Show agent questions to students"
         disabled={busy}
         onClick={flip}
-        className={cx("relative h-7 w-12 shrink-0 rounded-full border border-line transition-colors", on ? "bg-brand" : "bg-surface-2")}
+        className={cx("relative h-7 w-12 shrink-0 rounded-full border border-line transition-colors", on ? "bg-fill" : "bg-surface-2")}
       >
         <span className={cx("absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
       </button>

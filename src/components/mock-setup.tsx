@@ -40,7 +40,7 @@ export function MockSetup({ exams, ai }: { exams: ExamReady[]; ai: boolean }) {
         <label htmlFor="exam" className="block font-semibold">
           Your exam
         </label>
-        <select id="exam" value={id} onChange={(e) => choose(e.target.value)} className="mt-2 h-14 w-full max-w-xl cursor-pointer rounded-md border-2 border-white bg-surface px-4 text-lg font-bold text-ink">
+        <select id="exam" value={id} onChange={(e) => choose(e.target.value)} className="mt-2 h-14 w-full max-w-xl cursor-pointer rounded-xl border border-[var(--ring)] bg-bg px-4 text-lg font-bold text-ink">
           {BOARDS.map((b) => (
             <optgroup key={b} label={b}>
               {exams
@@ -62,7 +62,7 @@ export function MockSetup({ exams, ai }: { exams: ExamReady[]; ai: boolean }) {
             <li key={s.id} className="relative flex-1 md:pr-3">
               {i < exam.stages.length - 1 && <span aria-hidden className="absolute left-14 right-1 top-5 hidden h-0.5 bg-line md:block" />}
               <button type="button" aria-pressed={i === at} onClick={() => setStageId(s.id)} className="group relative flex w-full items-center gap-3 rounded-lg text-left md:flex-col md:items-start md:gap-2">
-                <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 font-display text-lg font-bold ring-4 ring-surface transition-colors", i === at ? "border-brand bg-brand text-brand-fg" : "border-[var(--ring)] bg-surface group-hover:border-brand")}>{i + 1}</span>
+                <span className={cx("grid h-10 w-10 shrink-0 place-items-center rounded-full border-2 font-display text-lg font-bold ring-4 ring-surface transition-colors", i === at ? "border-brand bg-fill text-brand-fg" : "border-[var(--ring)] bg-surface group-hover:border-brand")}>{i + 1}</span>
                 <span>
                   <span className={cx("block font-display text-lg font-bold leading-tight", i === at && "text-brand")}>{s.name}</span>
                   <span className="block text-sm text-muted">{LABEL[s.kind]}</span>
@@ -193,7 +193,7 @@ function ObjectiveStage({ exam, stageId, papers }: { exam: ExamReady; stageId: s
             <legend className="font-semibold">Length</legend>
             <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-surface p-1 lg:grid-cols-1 xl:grid-cols-3">
               {(["full", "half", "quick"] as const).map((s) => (
-                <button key={s} type="button" aria-pressed={s === size} onClick={() => setSize(s)} className={cx("rounded-md px-2 py-2 text-[15px] font-semibold", s === size ? "bg-brand text-brand-fg" : "hover:bg-surface-2")}>
+                <button key={s} type="button" aria-pressed={s === size} onClick={() => setSize(s)} className={cx("rounded-md px-2 py-2 text-[15px] font-semibold", s === size ? "bg-fill text-brand-fg" : "hover:bg-surface-2")}>
                   {SIZE_NAME[s]}
                 </button>
               ))}

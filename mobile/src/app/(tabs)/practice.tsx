@@ -1,9 +1,11 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { CountPicker, SubjectPicker } from "@/components/pickers";
-import { Button, Card, Chip, ErrorBox, Row, Screen, Title, Txt } from "@/components/ui";
+import { Icon } from "@/components/icon";
+import { Button, Card, CardHead, ErrorBox, PageHead, Pill, Row, Screen, Segmented, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { startSession } from "@/lib/sessions";
+import { useTheme } from "@/lib/theme";
 
 interface Facets {
   subjects: { value: string; count: number }[];
@@ -11,6 +13,7 @@ interface Facets {
 }
 
 export default function Practice() {
+  const t = useTheme();
   const [facets, setFacets] = useState<Facets | null>(null);
   const [subjects, setSubjects] = useState<string[]>([]);
   const [mode, setMode] = useState<"practice" | "test">("practice");
@@ -56,35 +59,45 @@ export default function Practice() {
 
   return (
     <Screen>
-      <Title>Practice</Title>
+      <PageHead title="Practice" sub="Sharpen your preparation" />
       {error ? <ErrorBox message={error} onRetry={load} /> : null}
 
-      <Card style={{ gap: 10 }}>
-        <Txt size={20} weight="700">
-          Subjects
-        </Txt>
+      <Card style={{ gap: 14 }}>
+        <CardHead icon="book" title="Select subject" sub="Choose what you want to practise" />
         <SubjectPicker subjects={facets?.subjects ?? []} total={facets?.total ?? 0} value={subjects} onChange={setSubjects} />
-        <Txt size={20} weight="700" style={{ marginTop: 10 }}>
-          How many questions
-        </Txt>
+      </Card>
+
+      <Card style={{ gap: 14 }}>
+        <CardHead icon="help" title="How many questions?" />
         <CountPicker value={n} max={max} onChange={setCount} />
-        <Txt color="muted" style={{ textAlign: "center" }}>
-          Any number from 1 to {max}
-        </Txt>
-      </Card>
-
-      <Card style={{ gap: 10 }}>
-        <Txt size={20} weight="700">
-          Style
-        </Txt>
-        <Row>
-          <Chip label="Practice" on={mode === "practice"} onPress={() => setMode("practice")} />
-          <Chip label="Timed test" on={mode === "test"} onPress={() => setMode("test")} />
+        <Row style={{ justifyContent: "center", gap: 6 }}>
+          <Icon name="info" size={18} color={t.brand} />
+          <Txt size={14} color="muted">
+            Choose 1 to {max} questions
+          </Txt>
+          {n === 10 ? <Pill label="Recommended" tone="green" /> : null}
         </Row>
-        <Txt color="muted">{mode === "practice" ? "You see the answer after each question." : `${minutes} ${minutes === 1 ? "minute" : "minutes"}, with 0.25 marks off for each wrong answer.`}</Txt>
       </Card>
 
-      <Button label={mode === "test" ? `Start test (${n})` : `Practise ${n} ${n === 1 ? "question" : "questions"}`} busy={busy} onPress={start} disabled={facets?.total === 0} />
+      <Card style={{ gap: 14 }}>
+        <CardHead icon="palette" title="Select style" />
+        <Segmented
+          value={mode}
+          onChange={setMode}
+          options={[
+            { value: "practice", label: "Practice", icon: "school" },
+            { value: "test", label: "Timed test", icon: "timer" },
+          ]}
+        />
+        <Row style={{ justifyContent: "center", gap: 6 }}>
+          <Icon name="bolt" size={18} color={t.brand} />
+          <Txt size={14} color="muted" style={{ flexShrink: 1 }}>
+            {mode === "practice" ? "You see the answer after each question." : `${minutes} ${minutes === 1 ? "minute" : "minutes"}. Each wrong answer costs 0.25 marks.`}
+          </Txt>
+        </Row>
+      </Card>
+
+      <Button label={mode === "test" ? "Start test" : "Start practice"} icon="next" busy={busy} onPress={start} disabled={facets?.total === 0} />
       {facets?.total === 0 && <Txt color="muted">You have no questions yet. Add a PDF, Excel or CSV file from the Home tab.</Txt>}
     </Screen>
   );

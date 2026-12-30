@@ -117,15 +117,15 @@ export function AnswerRoom({ exam, stage, set }: { exam: string; stage: string; 
 
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-10 bg-panel text-white">
+      <header className="sticky top-0 z-10 border-b border-line bg-[#07153a]/95 text-white backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <h1 className="truncate text-xl font-bold">{paper.title}</h1>
           {phase === "write" && (
             <div className="flex shrink-0 items-center gap-3">
-              <div role="timer" aria-label="Time left" className={cx("rounded-full px-4 py-1 font-display text-xl font-bold tabular-nums", (left ?? 0) <= 60 ? "bg-white text-[#c62a1c]" : "bg-white/15")}>
+              <div role="timer" aria-label="Time left" className={cx("rounded-full px-4 py-1 font-display text-xl font-bold tabular-nums", (left ?? 0) <= 60 ? "bg-bad-soft text-bad" : "bg-surface text-hi ring-1 ring-line")}>
                 {clock(left ?? 0)}
               </div>
-              <button type="button" onClick={() => confirm("Finish now? The answers you have written will be marked.") && void mark()} className="rounded-full border-2 border-white/60 px-4 py-1.5 font-bold hover:bg-white/15">
+              <button type="button" onClick={() => confirm("Finish now? The answers you have written will be marked.") && void mark()} className="rounded-full border border-line px-4 py-1.5 font-bold hover:bg-white/15">
                 Exit
               </button>
             </div>
@@ -188,7 +188,7 @@ export function AnswerRoom({ exam, stage, set }: { exam: string; stage: string; 
               <>
                 <div className="mb-4 flex justify-center gap-3" aria-hidden>
                   {["A", "B", "C", "D"].map((l, i) => (
-                    <span key={l} className="bubble loading-bubble" style={{ "--s": "3rem", "--i": i } as React.CSSProperties}>
+                    <span key={l} className="bubble animate-pulse" style={{ "--s": "3rem", animationDelay: `${i * 0.2}s` } as React.CSSProperties}>
                       {l}
                     </span>
                   ))}

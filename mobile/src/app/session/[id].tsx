@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { RequireAuth } from "@/components/guard";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Image, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Burst, CountUp, Meter, Reveal, Shake, Tappable, tap } from "@/components/motion";
-import { Bubble, Button, Card, ErrorBox, Loading, Row, Txt } from "@/components/ui";
+import { Burst, CountUp, Reveal, Shake, Tappable, tap } from "@/components/motion";
+import { OptionRow, QuestionCard, QuestionTop, Tip } from "@/components/question";
+import { ART, Backdrop, Bubble, Button, Card, ErrorBox, Loading, Row, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
-import { useTheme } from "@/lib/theme";
+import { GRAD, bgImage, useTheme } from "@/lib/theme";
 
 interface Reveal {
   answerIndex: number;
@@ -107,7 +108,8 @@ function SessionScreen() {
 
   if (error && !view) {
     return (
-      <View style={{ flex: 1, backgroundColor: t.bg, padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+      <View style={{ flex: 1, padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+        <Backdrop />
         <ErrorBox message={error} onRetry={load} />
         <Button label="Back" kind="ghost" onPress={() => router.replace("/")} />
       </View>
@@ -159,88 +161,41 @@ function SessionScreen() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 16, paddingBottom: 10, gap: 8, backgroundColor: t.surface }}>
-        <Row style={{ justifyContent: "space-between" }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Leave this session"
-            onPress={exit}
-            hitSlop={10}
-          >
-            <Txt color="muted" weight="600">
-              Leave
-            </Txt>
-          </Pressable>
-          <Txt weight="700" numberOfLines={1} style={{ flex: 1, textAlign: "center" }}>
-            {view.session.title}
-          </Txt>
-          {left !== null ? (
-            <Txt weight="800" color={left < 60 ? "bad" : "text"}>
-              {mmss(left)}
-            </Txt>
-          ) : (
-            <Txt color="muted">{answered}/{view.questions.length}</Txt>
-          )}
-        </Row>
-        <Row style={{ gap: view.questions.length > 25 ? 1 : 4 }}>
-          {view.questions.map((x, n) => (
-            <View key={x.id} style={{ flex: 1 }}>
-              <Meter value={picks[x.id] !== undefined ? 100 : 0} color={t.brand} track={n === idx ? t.ring : t.border} height={n === idx ? 9 : 6} />
-            </View>
-          ))}
-        </Row>
-      </View>
+    <View style={{ flex: 1 }}>
+      <Backdrop />
+      <QuestionTop
+        title={view.session.title}
+        sub={`${test ? "Timed test" : "Practice"} • ${view.questions.length} ${view.questions.length === 1 ? "question" : "questions"}`}
+        n={idx + 1}
+        total={view.questions.length}
+        time={left === null ? undefined : mmss(left)}
+        low={left !== null && left < 60}
+        onBack={exit}
+        backLabel="Leave this session"
+      />
 
-      <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 120 }}>
-        <Reveal key={q.id}>
-        <Txt size={13} color="muted">
-          Question {idx + 1} of {view.questions.length}. {q.subject}, {q.topic}.
-          {q.addedBy ? ` Added by ${q.addedBy}.` : ""}
-          {q.access === "paid" ? " Paid." : q.access === "private" ? " Private." : ""}
-        </Txt>
-        <Txt size={22} read weight="600" style={{ marginTop: 6 }}>
-          {q.text}
-        </Txt>
+      <ScrollView key={q.id} contentContainerStyle={{ padding: 16, paddingTop: 6, gap: 14 }} showsVerticalScrollIndicator={false}>
+        <Reveal>
+          <QuestionCard n={idx + 1} total={view.questions.length} tag={`${q.subject} • ${q.topic}`} text={q.text} note={[q.addedBy && `Added by ${q.addedBy}`, q.access === "paid" ? "Paid" : q.access === "private" ? "Private" : ""].filter(Boolean).join(" • ")} />
         </Reveal>
 
-        <View style={{ gap: 10 }}>
+        <View style={{ gap: 12 }}>
           {q.options.map((o, i) => {
             const isRight = !!reveal && i === reveal.answerIndex;
             const isWrong = !!reveal && picked === i && i !== reveal.answerIndex;
-            const state = isRight ? "right" : isWrong ? "wrong" : picked === i ? "on" : undefined;
             return (
               <Shake key={`${q.id}-${i}`} trigger={isWrong}>
-              <Tappable
-                accessibilityRole="button"
-                accessibilityLabel={`Option ${L(i)}: ${o}`}
-                accessibilityState={{ selected: picked === i }}
-                disabled={!test && !!reveal}
-                onPress={() => void choose(i)}
-                style={{
-                  flexDirection: "row",
-                  gap: 12,
-                  alignItems: "center",
-                  padding: 11,
-                  borderRadius: 20,
-                  borderWidth: 2,
-                  borderColor: isRight ? t.goodFill : isWrong ? t.badFill : picked === i ? t.brand : t.border,
-                  backgroundColor: isRight ? t.goodSoft : isWrong ? t.badSoft : picked === i ? t.brandSoft : t.surface,
-                }}
-              >
-                <Bubble letter={L(i)} state={state} size={44} burst={isRight && picked === i && fresh === q.id} />
-                <Txt read size={18} style={{ flex: 1 }}>
-                  {o}
-                </Txt>
-              </Tappable>
+                <OptionRow letter={L(i)} text={o} state={isRight ? "right" : isWrong ? "wrong" : picked === i ? "on" : undefined} selected={picked === i} disabled={!test && !!reveal} burst={isRight && picked === i && fresh === q.id} onPress={() => void choose(i)} />
               </Shake>
             );
           })}
         </View>
 
+        {!reveal ? <Tip n={idx} test={test} /> : null}
+
         {!test && reveal && (
           <Reveal key={`ex-${q.id}`}>
-          <Card style={{ backgroundColor: picked === reveal.answerIndex ? t.goodSoft : t.badSoft, borderWidth: 0 }}>
+          <Card style={{ backgroundColor: picked === reveal.answerIndex ? t.goodSoft : t.badSoft, borderColor: picked === reveal.answerIndex ? t.goodFill : t.badFill, experimental_backgroundImage: "none" }}>
             <Txt weight="700" size={20} color={picked === reveal.answerIndex ? "good" : "bad"}>
               {picked === reveal.answerIndex ? "That’s right" : `Not this time. The answer is ${L(reveal.answerIndex)}.`}
             </Txt>
@@ -261,15 +216,15 @@ function SessionScreen() {
         {error ? <ErrorBox message={error} /> : null}
       </ScrollView>
 
-      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, padding: 16, paddingBottom: insets.bottom + 12, backgroundColor: t.surface, flexDirection: "row", gap: 10 }}>
+      <View style={{ padding: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: "#07153a", borderTopWidth: 1, borderTopColor: "#1a2f66", flexDirection: "row", gap: 12 }}>
         <View style={{ flex: 1 }}>
-          <Button label="Back" kind="ghost" disabled={idx === 0} onPress={() => go(idx - 1)} />
+          <Button label="Back" lead="back" kind="ghost" disabled={idx === 0} onPress={() => go(idx - 1)} />
         </View>
         <View style={{ flex: 2 }}>
           {last ? (
             <Button label={test ? "Submit test" : "Finish"} busy={finishing} disabled={!test && !reveal && picked === undefined && answered === 0} onPress={() => void finish()} />
           ) : (
-            <Button label={test && picked === undefined ? "Skip" : "Next"} onPress={() => go(idx + 1)} disabled={!test && !reveal} />
+            <Button label={test && picked === undefined ? "Skip" : "Next"} icon="next" onPress={() => go(idx + 1)} disabled={!test && !reveal} />
           )}
         </View>
       </View>
@@ -283,22 +238,28 @@ function Result({ view, onDone }: { view: View_; onDone: () => void }) {
   const r = view.result!;
   const [open, setOpen] = useState<string | null>(null);
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: t.bg }} contentContainerStyle={{ padding: 16, paddingTop: insets.top + 16, paddingBottom: insets.bottom + 24, gap: 14 }}>
-      <Txt color="muted">{view.session.title}</Txt>
-      <CountUp to={r.score} render={(n) => (
-        <Txt size={60} weight="800">
-          {n === r.score || Math.round(r.score) === n ? r.score : n} <Txt size={22} color="muted">of {r.total}{view.session.exam ? " marks" : ""}</Txt>
-        </Txt>
-      )} />
-      <Row style={{ gap: 18 }}>
-        <Txt color="good" weight="700">{r.correct} right</Txt>
-        <Txt color="bad" weight="700">{r.wrong} wrong</Txt>
-        <Txt color="muted" weight="700">{r.skipped} {view.session.exam ? "not attempted" : "skipped"}</Txt>
-      </Row>
+    <View style={{ flex: 1 }}>
+    <Backdrop />
+    <ScrollView contentContainerStyle={{ padding: 16, paddingTop: insets.top + 20, paddingBottom: insets.bottom + 24, gap: 16 }}>
+      <View style={[{ borderRadius: 26, borderWidth: 1, borderColor: "#4a5fd6", padding: 20, alignItems: "center", gap: 4, backgroundColor: "#122a72" }, bgImage(GRAD.hero)]}>
+        <Image source={ART.trophy} style={{ width: 88, height: 77 }} resizeMode="contain" />
+        <Txt weight="600" style={{ color: "#d3ddf7", textAlign: "center" }}>{view.session.title}</Txt>
+        <CountUp to={r.score} render={(n) => (
+          <Txt size={52} weight="800">
+            {n === r.score || Math.round(r.score) === n ? r.score : n} <Txt size={20} style={{ color: "#d3ddf7" }}>of {r.total}{view.session.exam ? " marks" : ""}</Txt>
+          </Txt>
+        )} />
+        <Row style={{ gap: 18, flexWrap: "wrap", justifyContent: "center" }}>
+          <Txt color="good" weight="700">{r.correct} right</Txt>
+          <Txt color="bad" weight="700">{r.wrong} wrong</Txt>
+          <Txt weight="700" style={{ color: "#d3ddf7" }}>{r.skipped} {view.session.exam ? "not attempted" : "skipped"}</Txt>
+        </Row>
+        {r.correct > 0 && r.correct / Math.max(1, r.correct + r.wrong) >= 0.6 ? <Burst n={24} reach={130} /> : null}
+      </View>
 
       <Card style={{ gap: 12 }}>
         <Txt size={20} weight="700">
-          Your sheet, marked
+          Your answers
         </Txt>
         <View accessible accessibilityLabel={`${r.correct} right, ${r.wrong} wrong, ${r.skipped} skipped`} style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
           {view.questions.map((q, n) => {
@@ -306,7 +267,6 @@ function Result({ view, onDone }: { view: View_; onDone: () => void }) {
             return <Bubble key={q.id} letter={String(n + 1)} size={view.questions.length > 30 ? 34 : 44} state={sel === null ? undefined : sel === q.reveal?.answerIndex ? "right" : "wrong"} delay={250 + Math.min(n, 30) * 70} />;
           })}
         </View>
-        {r.correct > 0 && r.correct / Math.max(1, r.correct + r.wrong) >= 0.6 ? <Burst n={24} reach={130} /> : null}
       </Card>
 
       {(r.sections?.length ?? 0) > 1 ? (
@@ -370,6 +330,7 @@ function Result({ view, onDone }: { view: View_; onDone: () => void }) {
       })}
       <Button label="Done" onPress={onDone} />
     </ScrollView>
+    </View>
   );
 }
 

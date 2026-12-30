@@ -1,53 +1,32 @@
 @import "tailwindcss" source("../");
 
-@custom-variant dark (&:where(.dark, .dark *));
-
-/* An exam office palette: navy ink, one clear blue, cool paper. Amber is for rewards only. Shared with mobile/src/lib/theme.ts. */
+/* One look, day and night: deep navy, bright blue for actions, gold for rewards. The phone app has the same palette in mobile/src/lib/theme.ts. */
 :root {
-  --bg: #f4f7fb;
-  --surface: #ffffff;
-  --surface-2: #e8eef6;
-  --border: #cfdae8;
-  --text: #10233f;
-  --muted: #52647d;
-  --brand: #1458c8; /* actions and links */
-  --brand-deep: #0d3f94; /* the edge under a pressable button */
-  --brand-soft: #e2ecfb;
-  --brand-fg: #ffffff;
-  --omr: #1458c8; /* filled in: current page, progress, streaks */
-  --hi: #ffc53d; /* amber: XP, levels, runs of right answers */
-  --good: #0b7a47;
-  --good-soft: #d9f3e5;
-  --bad: #c62a1c;
-  --bad-soft: #fde5e1;
-  --warn: #8a5a00;
-  --warn-soft: #fff2cc;
-  --good-fill: #0e8a52;
-  --bad-fill: #d9372a;
-  --ring: #8197b1;
-  --panel: #103a72;
-}
-
-.dark {
-  --bg: #0e1a2b;
-  --surface: #17263b;
-  --surface-2: #203349;
-  --border: #35495f;
-  --text: #eef4fb;
-  --muted: #a7b8cc;
-  --brand: #7db1ff;
-  --brand-deep: #4b82d6;
-  --brand-soft: #1d3a61;
-  --brand-fg: #0e1a2b;
-  --omr: #7db1ff;
-  --good: #63dba0;
-  --good-soft: #143f36;
-  --bad: #ff9a8c;
-  --bad-soft: #4a2529;
-  --warn: #ffd76a;
-  --warn-soft: #40371f;
-  --ring: #6f88a5;
-  --panel: #133d76;
+  --bg: #030d2a;
+  --surface: #0c1b45;
+  --surface-2: #182c63;
+  --border: #294179;
+  --text: #ffffff;
+  --muted: #adbbe0;
+  --brand: #6ba7ff; /* blue for text, icons and outlines */
+  --brand-soft: #12306e;
+  --brand-fg: #ffffff; /* text on --fill */
+  --fill: #1b66ff; /* blue for filled shapes */
+  --omr: #1fa2ff; /* progress */
+  --hi: #ffc53d; /* gold: XP, levels, runs of right answers */
+  --good: #4be3a0;
+  --good-soft: #0a3a3b;
+  --bad: #ff9d95;
+  --bad-soft: #45193a;
+  --warn: #ffd15c;
+  --warn-soft: #362c25;
+  --good-fill: #0f8f58;
+  --bad-fill: #d93a3a;
+  --ring: #4274e8;
+  --panel: #122a72;
+  --card: linear-gradient(160deg, #10255a 0%, #0a1a43 60%, #08153a 100%);
+  --button: linear-gradient(180deg, #3b82ff 0%, #1159f5 100%);
+  --hero: linear-gradient(125deg, #3a1fa8 0%, #122a72 45%, #1557cf 100%);
 }
 
 @theme inline {
@@ -60,6 +39,7 @@
   --color-brand: var(--brand);
   --color-brand-soft: var(--brand-soft);
   --color-brand-fg: var(--brand-fg);
+  --color-fill: var(--fill);
   --color-omr: var(--omr);
   --color-hi: var(--hi);
   --color-panel: var(--panel);
@@ -70,7 +50,7 @@
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
   --font-sans: var(--font-ui), ui-sans-serif, system-ui, "Segoe UI", Roboto, "Noto Sans Devanagari", sans-serif;
-  --font-display: var(--font-head), var(--font-ui), ui-rounded, system-ui, sans-serif;
+  --font-display: var(--font-ui), ui-rounded, system-ui, sans-serif;
   /* Controls are softer than fields, panels softer still. */
   --radius-md: 0.625rem;
   --radius-lg: 0.75rem;
@@ -79,14 +59,11 @@
 }
 
 html {
-  color-scheme: light;
-}
-html.dark {
   color-scheme: dark;
 }
 
 body {
-  background: var(--bg);
+  background: linear-gradient(180deg, #08205c 0, #041238 28rem, var(--bg) 60rem) var(--bg) no-repeat;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -98,7 +75,7 @@ h1,
 h2,
 h3 {
   font-family: var(--font-display);
-  line-height: 1.15;
+  line-height: 1.22;
   text-wrap: balance;
 }
 
@@ -109,17 +86,28 @@ h3 {
     max-width: 68ch;
   }
 
+  /* Every panel, button and picked tab gets the same gradients as the phone app. */
+  .bg-surface.rounded-2xl {
+    background-image: var(--card);
+    border: 1px solid var(--border);
+  }
+  button.bg-fill,
+  a.bg-fill,
+  .press.bg-fill {
+    background-image: var(--button);
+  }
+  .bg-panel {
+    background-image: var(--hero);
+  }
+
   /*
-   * The OMR bubble. Blank, it is asleep: just a printed letter in a circle.
-   * Give it a data-state and it wakes up: the two pseudo-elements are its eyes.
-   *   on     filled in, no verdict yet     cast   one of the A B C D characters
-   *   right  happy                         wrong  dizzy
-   * Set the size with --s. --px/--py (-1 to 1) point the pupils (see gaze.tsx).
+   * An answer letter in a circle: outlined when blank, filled blue when picked (on), green when right, red when wrong.
+   * Set the size with --s and the fill with --c.
    */
   .bubble {
     --s: 2rem;
-    --c: var(--brand);
-    --on-c: var(--brand-fg);
+    --c: var(--fill);
+    --on-c: #fff;
     --d: calc(var(--i, 0) * 45ms);
     position: relative;
     display: inline-grid;
@@ -129,74 +117,31 @@ h3 {
     height: var(--s);
     border: 2px solid var(--ring);
     border-radius: 999px;
-    font-family: var(--font-display);
-    font-size: calc(var(--s) * 0.46);
+    font-size: calc(var(--s) * 0.44);
     font-weight: 700;
     line-height: 1;
     color: var(--text);
-    background: var(--surface);
+    background: var(--bg);
   }
   .bubble[data-state] {
-    padding-top: calc(var(--s) * 0.36);
     border-color: var(--c);
     background: var(--c);
     color: var(--on-c);
-    font-size: calc(var(--s) * 0.4);
-    font-weight: 800;
     animation: wake 0.42s cubic-bezier(0.3, 1.7, 0.5, 1) var(--d) backwards;
-  }
-  .bubble[data-state]::before,
-  .bubble[data-state]::after {
-    content: "";
-    position: absolute;
-    top: 17%;
-    width: 25%;
-    height: 29%;
-    border-radius: 50%;
-    background: radial-gradient(circle at calc(50% + var(--px, 0) * 18%) calc(52% + var(--py, 0) * 18%), #10233f 0 36%, #fff 40%);
-    /* Stepped, so the page repaints twice per blink instead of on every frame. */
-    animation: blink 4.6s step-end calc(1s + var(--i, 0) * 0.37s) infinite;
-  }
-  .bubble[data-state]::before {
-    left: 21%;
-  }
-  .bubble[data-state]::after {
-    right: 21%;
-  }
-  /* No letter to make room for: eyes sit in the middle. */
-  .bubble[data-state="on"]:empty::before,
-  .bubble[data-state="on"]:empty::after {
-    top: 34%;
   }
   .bubble[data-state="right"] {
     --c: var(--good-fill);
-    --on-c: #fff;
   }
   .bubble[data-state="wrong"] {
     --c: var(--bad-fill);
-    --on-c: #fff;
   }
-  /* Happy: closed, smiling eyes. */
-  .bubble[data-state="right"]::before,
-  .bubble[data-state="right"]::after {
-    height: 16%;
-    top: 24%;
-    border: solid #fff;
-    border-width: max(2px, calc(var(--s) * 0.06)) max(2px, calc(var(--s) * 0.06)) 0;
-    border-radius: 99px 99px 0 0;
-    background: none;
-    animation: none;
-  }
-  /* Dizzy: two crosses. */
-  .bubble[data-state="wrong"]::before,
-  .bubble[data-state="wrong"]::after {
-    height: 25%;
-    border-radius: 0;
-    background:
-      linear-gradient(45deg, transparent 40%, #fff 40% 60%, transparent 60%),
-      linear-gradient(-45deg, transparent 40%, #fff 40% 60%, transparent 60%);
-    animation: none;
-  }
+
+  /* Round icon badges on Home and Practice. */
+  .badge-blue { background: linear-gradient(145deg, #45a1ff, #1457ea); }
+  .badge-orange { background: linear-gradient(145deg, #ffb52e, #f4511e); }
+  .badge-violet { background: linear-gradient(145deg, #a855f7, #5b21d6); }
+  .badge-green { background: linear-gradient(145deg, #34d987, #0c8d55); }
+  .gold { background: linear-gradient(180deg, #ffd75e, #ffbd1f); color: #0a1a3f; }
 
   .dot {
     display: inline-block;
@@ -208,20 +153,6 @@ h3 {
   .dot[data-on="true"] {
     border-color: var(--omr);
     background: var(--omr);
-  }
-
-  .cast-a { --c: #2f80ed; --on-c: #fff; }
-  .cast-b { --c: #e8553d; --on-c: #fff; }
-  .cast-c { --c: #ffb020; --on-c: #10233f; }
-  .cast-d { --c: #1f9d6b; --on-c: #fff; }
-
-  /* The sign-in cast shuts its eyes while someone types a password. */
-  body:has(input[type="password"]:focus) .shy .bubble::before,
-  body:has(input[type="password"]:focus) .shy .bubble::after {
-    height: 5%;
-    top: 34%;
-    background: var(--on-c);
-    animation: none;
   }
 
   /* The moment an answer lands. data-fresh is only set for an answer given just now. */
@@ -245,24 +176,20 @@ h3 {
     animation: burst 0.8s cubic-bezier(0.1, 0.7, 0.3, 1) both;
   }
 
-  /* Buttons have a real edge, and sink onto it when pressed. */
   .press {
-    box-shadow: 0 3px 0 var(--edge);
-    margin-bottom: 3px;
     transition:
-      transform 0.08s,
-      box-shadow 0.08s,
+      transform 0.1s,
+      filter 0.15s,
       background-color 0.15s;
   }
   .press:active:not(:disabled) {
-    transform: translateY(3px);
-    box-shadow: 0 0 0 var(--edge);
+    transform: scale(0.98);
   }
 
-  /* An answer row: hovering inks the outline, picking wakes its bubble. */
+  /* An answer row. */
   .answer {
-    border: 2px solid var(--border);
-    background: var(--surface);
+    border: 1.5px solid var(--border);
+    background: var(--card);
     transition:
       border-color 0.15s,
       background-color 0.15s,
@@ -297,17 +224,10 @@ h3 {
     transform-origin: left;
     animation: grow-x 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
-  .loading-bubble {
-    animation: ink 1.6s calc(var(--i) * 0.2s) infinite;
-  }
 }
 
 @keyframes wake {
   from { transform: scale(0.3); }
-}
-@keyframes blink {
-  0%, 97% { transform: scaleY(1); }
-  94% { transform: scaleY(0.08); }
 }
 @keyframes hop {
   0% { transform: scale(0.6); }
@@ -333,10 +253,6 @@ h3 {
 }
 @keyframes grow-x {
   from { transform: scaleX(0); }
-}
-@keyframes ink {
-  0%, 60%, 100% { background: var(--surface); color: var(--text); }
-  20%, 40% { background: var(--omr); color: var(--brand-fg); }
 }
 @keyframes shimmer {
   to {

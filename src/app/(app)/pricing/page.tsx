@@ -50,7 +50,7 @@ export default scoped(function PricingPage(_props: unknown, user) {
             </ol>
           ) : (
             <div className="h-2 w-56 overflow-hidden rounded-full bg-surface-2" role="img" aria-label={`${st.used} of ${st.limit} used`}>
-              <div className="h-full rounded-full bg-omr" style={{ width: `${Math.min(100, (st.used / st.limit) * 100)}%` }} />
+              <div className="h-full rounded-full bg-fill" style={{ width: `${Math.min(100, (st.used / st.limit) * 100)}%` }} />
             </div>
           )}
           <p className="text-sm text-muted">

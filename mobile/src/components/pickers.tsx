@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { HEAD, useTheme } from "@/lib/theme";
+import { Icon } from "./icon";
 import { Tappable, tap } from "./motion";
 import { Button, Txt } from "./ui";
 
@@ -13,7 +14,7 @@ interface Subject {
 function Tick({ on }: { on: boolean }) {
   const t = useTheme();
   return (
-    <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: on ? t.brand : t.ring, backgroundColor: on ? t.brand : t.surface, alignItems: "center", justifyContent: "center" }}>
+    <View style={{ width: 26, height: 26, borderRadius: 8, borderWidth: 2, borderColor: on ? t.fill : t.ring, backgroundColor: on ? t.fill : t.surface, alignItems: "center", justifyContent: "center" }}>
       {on ? <View style={{ width: 12, height: 7, marginTop: -3, borderLeftWidth: 2.5, borderBottomWidth: 2.5, borderColor: t.brandFg, transform: [{ rotate: "-45deg" }] }} /> : null}
     </View>
   );
@@ -50,12 +51,12 @@ export function SubjectPicker({ subjects, total, value, onChange }: { subjects: 
         accessibilityRole="button"
         accessibilityLabel={`Subjects: ${label}. Change`}
         onPress={() => (tap(), setOpen(true))}
-        style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 54, paddingHorizontal: 16, borderRadius: 14, borderWidth: 1.5, borderColor: t.border, backgroundColor: t.surface }}
+        style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 58, paddingHorizontal: 18, borderRadius: 18, borderWidth: 1.5, borderColor: t.ring, backgroundColor: t.bg }}
       >
         <Txt size={18} weight="600" numberOfLines={1} style={{ flex: 1 }}>
           {label}
         </Txt>
-        <View style={{ width: 11, height: 11, marginTop: -6, borderRightWidth: 2.5, borderBottomWidth: 2.5, borderColor: t.muted, transform: [{ rotate: "45deg" }] }} />
+        <Icon name="down" size={26} color="#ffffff" />
       </Tappable>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
@@ -91,16 +92,14 @@ export function CountPicker({ value, max, onChange }: { value: number; max: numb
     setText(String(n));
     onChange(n);
   };
-  const step = (sign: string, label: string, off: boolean, to: number) => (
-    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} disabled={off} onPress={() => (tap(), onChange(clamp(to)))} style={{ width: 54, height: 54, borderRadius: 27, alignItems: "center", justifyContent: "center", backgroundColor: t.brandSoft, opacity: off ? 0.4 : 1 }}>
-      <Text allowFontScaling={false} style={{ fontFamily: HEAD, fontWeight: "700", fontSize: 28, lineHeight: 36, color: t.brand }}>
-        {sign}
-      </Text>
+  const step = (sign: "plus" | "minus", label: string, off: boolean, to: number) => (
+    <Tappable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} disabled={off} onPress={() => (tap(), onChange(clamp(to)))} style={{ width: 58, height: 58, borderRadius: 29, alignItems: "center", justifyContent: "center", backgroundColor: sign === "plus" ? t.fill : t.brandSoft, opacity: off ? 0.4 : 1 }}>
+      <Icon name={sign} size={30} color="#ffffff" />
     </Tappable>
   );
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      {step("−", "Five fewer", value <= 1, value % 5 ? Math.floor(value / 5) * 5 : value - 5)}
+      {step("minus", "Five fewer", value <= 1, value % 5 ? Math.floor(value / 5) * 5 : value - 5)}
       <TextInput
         value={text}
         onChangeText={(v) => {
@@ -115,9 +114,9 @@ export function CountPicker({ value, max, onChange }: { value: number; max: numb
         selectTextOnFocus
         maxLength={3}
         accessibilityLabel="How many questions"
-        style={{ flex: 1, minWidth: 0, height: 60, borderRadius: 14, borderWidth: 1.5, borderColor: t.border, backgroundColor: t.surface, color: t.text, textAlign: "center", fontFamily: HEAD, fontWeight: "800", fontSize: 30, paddingVertical: 0 }}
+        style={{ flex: 1, minWidth: 0, height: 66, borderRadius: 20, borderWidth: 1.5, borderColor: t.border, backgroundColor: t.bg, color: t.text, textAlign: "center", fontFamily: HEAD, fontWeight: "700", fontSize: 34, paddingVertical: 0 }}
       />
-      {step("+", "Five more", value >= max, Math.floor(value / 5) * 5 + 5)}
+      {step("plus", "Five more", value >= max, Math.floor(value / 5) * 5 + 5)}
     </View>
   );
 }

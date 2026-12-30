@@ -1,7 +1,7 @@
 import * as Haptics from "expo-haptics";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, View, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
-import { CAST, useTheme } from "@/lib/theme";
+import { CONFETTI, useTheme } from "@/lib/theme";
 
 /** True when the phone asks for less motion. Animations then jump straight to their end state. */
 export function useReduceMotion(): boolean {
@@ -70,7 +70,6 @@ export function Burst({ n = 14, reach = 64 }: { n?: number; reach?: number }) {
     if (!reduce) Animated.timing(v, { toValue: 1, duration: 750, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
   }, [v, reduce]);
   if (reduce) return null;
-  const colors = Object.values(CAST);
   return (
     <View pointerEvents="none" style={{ position: "absolute", left: "50%", top: "50%", width: 0, height: 0 }}>
       {Array.from({ length: n }, (_, i) => {
@@ -80,32 +79,12 @@ export function Burst({ n = 14, reach = 64 }: { n?: number; reach?: number }) {
         return (
           <Animated.View
             key={i}
-            style={{ position: "absolute", left: -4, top: -4, width: 8, height: 8, borderRadius: 4, backgroundColor: colors[i % 4].fill, opacity: v.interpolate({ inputRange: [0, 0.05, 0.6, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateX: move(Math.cos(a) * r) }, { translateY: move(Math.sin(a) * r) }] }}
+            style={{ position: "absolute", left: -4, top: -4, width: 8, height: 8, borderRadius: 4, backgroundColor: CONFETTI[i % 4], opacity: v.interpolate({ inputRange: [0, 0.05, 0.6, 1], outputRange: [0, 1, 1, 0] }), transform: [{ translateX: move(Math.cos(a) * r) }, { translateY: move(Math.sin(a) * r) }] }}
           />
         );
       })}
     </View>
   );
-}
-
-/** Closes its children (a pair of eyes) for a moment every few seconds. Nothing runs between blinks. */
-export function Blink({ children, offset = 0 }: { children: ReactNode; offset?: number }) {
-  const s = useRef(new Animated.Value(1)).current;
-  const reduce = useReduceMotion();
-  useEffect(() => {
-    if (reduce) return;
-    const blink = () => Animated.sequence([0.08, 1].map((toValue) => Animated.timing(s, { toValue, duration: 80, useNativeDriver: true }))).start();
-    let every: ReturnType<typeof setInterval> | undefined;
-    const start = setTimeout(() => {
-      blink();
-      every = setInterval(blink, 4600);
-    }, 1200 + offset);
-    return () => {
-      clearTimeout(start);
-      clearInterval(every);
-    };
-  }, [s, offset, reduce]);
-  return <Animated.View style={{ transform: [{ scaleY: s }] }}>{children}</Animated.View>;
 }
 
 /** A grey block that gently pulses while real content loads. */

@@ -39,7 +39,7 @@ function LearnHub() {
               <div className="text-sm text-muted">Level {lvl}</div>
               <div className="font-display text-3xl font-extrabold leading-tight">{levelTitle(lvl)}</div>
               <div className="mt-2 h-3.5 overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progress to next level">
-                <div className="grow-x h-full rounded-full bg-omr" style={{ width: `${pct}%` }} />
+                <div className="grow-x h-full rounded-full bg-fill" style={{ width: `${pct}%` }} />
               </div>
               <div className="mt-1 text-sm text-muted">
                 {learn.xp} XP, {hi - learn.xp} more to reach level {lvl + 1}

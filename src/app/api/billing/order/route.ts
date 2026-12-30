@@ -24,7 +24,7 @@ async function POSTHandler(req: Request) {
     notes: { userId, price: body.data.price },
   });
   await recordOrder({ id: order.id, userId, price: body.data.price, amountPaise });
-  return Response.json({ orderId: order.id, amount: amountPaise, currency: "INR", keyId: razorpayKeyId(), description: `ExamPrep AI Pro, ${price.label.toLowerCase()}` });
+  return Response.json({ orderId: order.id, amount: amountPaise, currency: "INR", keyId: razorpayKeyId(), description: `GovExam Pro Pro, ${price.label.toLowerCase()}` });
 }
 
 export const POST = authed(POSTHandler);

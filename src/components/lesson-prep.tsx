@@ -61,7 +61,7 @@ export function LessonPrep({ chapterId, title, emoji }: { chapterId: string; tit
         <div aria-live="polite">
           <p className="mt-3 text-muted">{MESSAGES[msg]}</p>
           <div className="mx-auto mt-5 h-2 w-48 overflow-hidden rounded-full bg-surface-2">
-            <div className="h-full w-1/3 animate-pulse rounded-full bg-brand" />
+            <div className="h-full w-1/3 animate-pulse rounded-full bg-fill" />
           </div>
           <p className="mt-3 text-xs text-muted">The first time takes up to a minute. After that this lesson opens instantly.</p>
         </div>

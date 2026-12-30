@@ -150,7 +150,7 @@ function Live({ view }: { view: SessionView }) {
   const status = (id: string, i: number) => {
     const a = picked[id];
     const base = "grid h-10 w-10 place-items-center rounded-full border-2 font-display text-[15px] font-bold transition";
-    if (i === idx) return cx(base, "border-brand bg-brand text-brand-fg");
+    if (i === idx) return cx(base, "border-brand bg-fill text-brand-fg");
     if (flags[id]) return cx(base, "border-warn bg-warn-soft text-warn");
     if (!isTest && reveals[id]) return cx(base, picked[id] === reveals[id].answerIndex ? "border-good bg-good-soft text-good" : "border-bad bg-bad-soft text-bad");
     if (a != null) return cx(base, "border-brand/50 bg-brand-soft text-brand");
@@ -169,7 +169,7 @@ function Live({ view }: { view: SessionView }) {
         </div>
         <div className="flex items-center gap-3">
           {remaining !== null && (
-            <div className={cx("rounded-full border-2 px-4 py-1 font-display text-xl font-bold tabular-nums", urgent ? "animate-pulse border-bad bg-bad-soft text-bad" : "border-line bg-surface")} role="timer" aria-label="Time remaining">
+            <div className={cx("rounded-full border-2 px-4 py-1 font-display text-xl font-bold tabular-nums", urgent ? "animate-pulse border-bad bg-bad-soft text-bad" : "border-line bg-surface text-hi")} role="timer" aria-label="Time remaining">
               {String(Math.floor(remaining / 60)).padStart(2, "0")}:{String(remaining % 60).padStart(2, "0")}
             </div>
           )}
@@ -395,7 +395,7 @@ function Review({ view }: { view: SessionView }) {
       </div>
 
       <Card className="relative mb-8">
-        <h2 className="mb-4 text-xl font-bold">Your sheet, marked</h2>
+        <h2 className="mb-4 text-xl font-bold">Your answers</h2>
         <ol className="flex flex-wrap gap-2.5">
           {rows.map((r) => (
             <li key={r.q.id}>
@@ -490,7 +490,7 @@ function Review({ view }: { view: SessionView }) {
 
       <div className="mb-4 inline-flex flex-wrap gap-1 rounded-3xl bg-surface p-1.5" role="tablist">
         {(["all", "wrong", "skipped", "correct"] as const).map((f) => (
-          <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={cx("rounded-full px-4 py-1.5 text-[15px] font-semibold capitalize", filter === f ? "bg-brand text-brand-fg" : "text-muted hover:bg-surface-2")}>
+          <button key={f} role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={cx("rounded-full px-4 py-1.5 text-[15px] font-semibold capitalize", filter === f ? "bg-fill text-brand-fg" : "text-muted hover:bg-surface-2")}>
             {f} ({f === "all" ? rows.length : rows.filter((r) => r.state === f).length})
           </button>
         ))}

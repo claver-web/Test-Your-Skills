@@ -28,7 +28,7 @@ export function StudyView({ items, startIndex }: { items: CardQuestion[]; startI
     } catch {}
   }, [mode, answers, large]);
 
-  const seg = (active: boolean) => cx("rounded-full px-4 py-1.5 text-[15px] font-semibold", active ? "bg-brand text-brand-fg" : "hover:bg-surface");
+  const seg = (active: boolean) => cx("rounded-full px-4 py-1.5 text-[15px] font-semibold", active ? "bg-fill text-brand-fg" : "hover:bg-surface");
 
   return (
     <div>
@@ -43,7 +43,7 @@ export function StudyView({ items, startIndex }: { items: CardQuestion[]; startI
         </div>
         {mode === "read" && (
           <label className="flex cursor-pointer items-center gap-2 text-sm">
-            <input type="checkbox" checked={answers} onChange={(e) => setAnswers(e.target.checked)} className="accent-[var(--brand)]" />
+            <input type="checkbox" checked={answers} onChange={(e) => setAnswers(e.target.checked)} className="accent-[var(--fill)]" />
             Show answers
           </label>
         )}

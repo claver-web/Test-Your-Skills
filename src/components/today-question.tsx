@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Bubble } from "./bubble";
-import { Gaze } from "./gaze";
+import { Icon, type IconName } from "./icon";
+import { cx } from "./ui";
 
-export type Option = { title: string; body: string } & ({ href: string } | { session: object });
+export type Option = { title: string; body: string; icon: IconName; tone: "blue" | "orange" | "violet" | "green" } & ({ href: string } | { session: object });
 
-/** Home's opening move: today's plan is itself a multiple-choice question, and picking an option starts it. */
+/** Home's main choice. Picking a card starts it. */
 export function TodayQuestion({ question, options }: { question: string; options: Option[] }) {
   const router = useRouter();
   const [picked, setPicked] = useState<number | null>(null);
@@ -31,34 +31,44 @@ export function TodayQuestion({ question, options }: { question: string; options
   }
 
   return (
-    <Gaze className="rounded-[2rem] bg-panel p-5 text-white sm:p-8 lg:p-10">
-      <h1 className="text-[2.5rem] font-extrabold leading-[1] sm:text-6xl">{question}</h1>
-      <div className="mt-6 grid gap-3 sm:mt-8 md:grid-cols-2">
-        {options.map((o, i) => {
-          const l = String.fromCharCode(65 + i);
-          return (
-            <button
-              key={o.title}
-              type="button"
-              onClick={() => pick(i)}
-              disabled={picked !== null}
-              data-fresh={picked === i || undefined}
-              className="answer flex items-center gap-4 rounded-2xl !border-transparent p-3.5 text-left text-ink hover:!border-ink disabled:cursor-default sm:p-4"
-            >
-              <Bubble letter={l} state={picked === i ? "right" : "cast"} size="4.25rem" i={i * 2} burst={picked === i} />
-              <span className="min-w-0">
-                <span className="block font-display text-xl font-bold leading-tight sm:text-2xl">{o.title}</span>
-                <span className="mt-0.5 line-clamp-2 block text-[15px] leading-snug text-muted">{o.body}</span>
+    <section className="rounded-[1.75rem] border border-[#4a5fd6] bg-panel p-4 sm:p-6" aria-labelledby="today">
+      <div className="mb-5 flex items-center gap-4 px-1">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/art/target.webp" alt="" width={56} height={56} />
+        <div>
+          <h2 id="today" className="text-2xl font-bold sm:text-3xl">
+            {question}
+          </h2>
+          <p className="text-[#d3ddf7]">Choose one to continue your preparation</p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        {options.map((o, i) => (
+          <button
+            key={o.title}
+            type="button"
+            onClick={() => pick(i)}
+            disabled={picked !== null}
+            className={cx("group flex flex-col rounded-2xl border border-white/12 bg-[#091642]/70 p-4 text-left transition hover:border-white/40 hover:bg-[#091642]", picked !== null && picked !== i && "opacity-60")}
+          >
+            <span className="mb-3 flex w-full items-start justify-between">
+              <span className={cx("grid h-14 w-14 place-items-center rounded-full", `badge-${o.tone}`)}>
+                <Icon name={o.icon} size={28} />
               </span>
-            </button>
-          );
-        })}
+              <span className={cx("grid h-8 w-8 place-items-center rounded-full bg-[#7c8cff]/30 transition group-hover:bg-fill", picked === i && "animate-pulse bg-fill")}>
+                <Icon name="next" size={18} />
+              </span>
+            </span>
+            <span className="block text-lg font-bold leading-snug">{o.title}</span>
+            <span className="mt-0.5 line-clamp-3 block text-sm leading-snug text-[#c3cff0]">{o.body}</span>
+          </button>
+        ))}
       </div>
       {error && (
         <p role="alert" className="mt-4 rounded-xl bg-bad-soft px-4 py-3 text-bad">
           {error}
         </p>
       )}
-    </Gaze>
+    </section>
   );
 }

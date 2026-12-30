@@ -4,7 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Tappable, tap } from "@/components/motion";
-import { Button, Card, Chip, ErrorBox, Loading, Screen, Title, Txt, Wrap } from "@/components/ui";
+import { Icon } from "@/components/icon";
+import { Button, Card, CardHead, Chip, ErrorBox, Loading, PageHead, Row, Screen, Segmented, Txt, Wrap } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 
@@ -71,7 +72,7 @@ export default function Mock() {
     if (!error) return <Loading />;
     return (
       <Screen>
-        <Title>Mock test</Title>
+        <PageHead title="Mock Tests" sub="Real papers, real exam rules" art="trophy" />
         <ErrorBox message={error} onRetry={load} />
       </Screen>
     );
@@ -81,11 +82,9 @@ export default function Mock() {
 
   return (
     <Screen>
-      <Title>Mock test</Title>
-      <View style={{ backgroundColor: t.panel, borderRadius: 24, padding: 16, gap: 8 }}>
-        <Txt weight="600" style={{ color: "#ffffff" }}>
-          Your exam
-        </Txt>
+      <PageHead title="Mock Tests" sub="Real papers, real exam rules" art="trophy" />
+      <Card style={{ gap: 14 }}>
+        <CardHead icon="school" title="Your exam" sub="Choose the exam you are preparing for" />
         <ExamPicker
           exams={exams}
           value={exam}
@@ -95,18 +94,18 @@ export default function Mock() {
             void SecureStore.setItemAsync(KEY, e.id).catch(() => {});
           }}
         />
-      </View>
+      </Card>
 
       <Card style={{ gap: 0 }}>
-        <Txt size={20} weight="700" style={{ marginBottom: 10 }}>
-          Your route to selection
-        </Txt>
+        <View style={{ marginBottom: 14 }}>
+          <CardHead icon="route" title="Your route to selection" />
+        </View>
         {exam.stages.map((s, i) => {
           const on = s.id === stage.id;
           return (
             <Pressable key={s.id} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`Stage ${i + 1}: ${s.name}, ${LABEL[s.kind]}`} onPress={() => (tap(), setStageId(s.id))} style={{ flexDirection: "row", gap: 14 }}>
               <View style={{ alignItems: "center" }}>
-                <View style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: on ? t.brand : t.ring, backgroundColor: on ? t.brand : t.surface, alignItems: "center", justifyContent: "center" }}>
+                <View style={{ width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: on ? t.fill : t.ring, backgroundColor: on ? t.fill : t.bg, alignItems: "center", justifyContent: "center" }}>
                   <Txt size={17} weight="700" style={{ color: on ? t.brandFg : t.text }}>
                     {i + 1}
                   </Txt>
@@ -157,7 +156,7 @@ function ExamPicker({ exams, value, onChange }: { exams: Exam[]; value: Exam; on
   const boards = [...new Set(exams.map((e) => e.board))];
   return (
     <>
-      <Tappable accessibilityRole="button" accessibilityLabel={`Your exam: ${value.name}. Change`} onPress={() => (tap(), setOpen(true))} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 16, backgroundColor: t.surface }}>
+      <Tappable accessibilityRole="button" accessibilityLabel={`Your exam: ${value.name}. Change`} onPress={() => (tap(), setOpen(true))} style={{ flexDirection: "row", alignItems: "center", gap: 12, minHeight: 62, paddingHorizontal: 16, paddingVertical: 8, borderRadius: 18, borderWidth: 1.5, borderColor: t.ring, backgroundColor: t.bg }}>
         <View style={{ flex: 1 }}>
           <Txt size={20} weight="700">
             {value.name}
@@ -166,7 +165,7 @@ function ExamPicker({ exams, value, onChange }: { exams: Exam[]; value: Exam; on
             {value.full}
           </Txt>
         </View>
-        <View style={{ width: 11, height: 11, marginTop: -6, borderRightWidth: 2.5, borderBottomWidth: 2.5, borderColor: t.muted, transform: [{ rotate: "45deg" }] }} />
+        <Icon name="down" size={26} />
       </Tappable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <View style={{ flex: 1, justifyContent: "flex-end" }}>
@@ -300,14 +299,21 @@ function ObjectiveStage({ exam, stage, papers }: { exam: Exam; stage: Stage; pap
         {past > 0 ? `Up to ${past} of these are past ${exam.board} questions.` : `There are no past ${exam.board} papers here yet.`}
         {past < total ? ` ${past ? "The rest" : "These questions"} match the subject and come from other papers${rows.some((s) => s.made && s.set) ? ", with Reasoning made fresh by the app" : ""}.` : ""}
       </Txt>
-      <Wrap>
-        <Chip label="Full paper" on={size === "full"} onPress={() => setSize("full")} />
-        <Chip label="Half" on={size === "half"} onPress={() => setSize("half")} />
-        <Chip label="Quick" on={size === "quick"} onPress={() => setSize("quick")} />
-      </Wrap>
-      <Txt size={26} weight="800">
-        {minutes} minutes
-      </Txt>
+      <Segmented
+        value={size}
+        onChange={setSize}
+        options={[
+          { value: "full", label: "Full" },
+          { value: "half", label: "Half" },
+          { value: "quick", label: "Quick" },
+        ]}
+      />
+      <Row>
+        <Icon name="clock" size={26} color={t.hi} />
+        <Txt size={24} weight="700">
+          {minutes} minutes
+        </Txt>
+      </Row>
       <Rules items={["No hints, and no answers until the end.", "You cannot go back to an earlier question.", "The clock keeps running if you leave.", "Exit marks the test. Questions left count as not attempted."]} />
       {short.length > 0 && total >= 10 ? (
         <View style={{ backgroundColor: t.warnSoft, borderRadius: 14, padding: 12 }}>
@@ -317,7 +323,7 @@ function ObjectiveStage({ exam, stage, papers }: { exam: Exam; stage: Stage; pap
         </View>
       ) : null}
       {error ? <ErrorBox message={error} /> : null}
-      {total < 10 ? <Txt color="warn">{size === "full" ? "There are not enough questions for this paper yet." : "Too few questions at this length. Choose a longer paper."}</Txt> : <Button label={busy ? "Preparing your paper" : "Start test"} busy={busy} onPress={start} />}
+      {total < 10 ? <Txt color="warn">{size === "full" ? "There are not enough questions for this paper yet." : "Too few questions at this length. Choose a longer paper."}</Txt> : <Button label={busy ? "Preparing your paper" : "Start test"} icon="next" busy={busy} onPress={start} />}
     </>
   );
 }
@@ -339,7 +345,7 @@ function AnswerStage({ exam, stage, sets }: { exam: Exam; stage: Stage; sets: { 
       <Txt size={13} color="muted">
         These are practice questions in the exam’s style, not past-year questions. AI marks are a guide, not an official score. Marking uses one AI use.
       </Txt>
-      <Button label={interview ? "Start interview" : "Start writing"} onPress={() => router.push({ pathname: "/exam/answer", params: { exam: exam.id, stage: stage.id, set } })} />
+      <Button label={interview ? "Start interview" : "Start writing"} icon="next" onPress={() => router.push({ pathname: "/exam/answer", params: { exam: exam.id, stage: stage.id, set } })} />
     </>
   );
 }

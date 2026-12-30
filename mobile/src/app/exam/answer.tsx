@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, BackHandler, KeyboardAvoidingView, Platform, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RequireAuth } from "@/components/guard";
-import { Meter, tap } from "@/components/motion";
-import { Button, Card, ErrorBox, Loading, Txt } from "@/components/ui";
+import { QuestionCard, QuestionTop } from "@/components/question";
+import { Backdrop, Button, Card, ErrorBox, Loading, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { BODY, useTheme } from "@/lib/theme";
 
@@ -95,9 +95,10 @@ function AnswerRoom() {
   if (!paper) {
     if (!error) return <Loading label="Opening your paper…" />;
     return (
-      <View style={{ flex: 1, backgroundColor: t.bg, padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+      <View style={{ flex: 1, padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+        <Backdrop />
         <ErrorBox message={error} onRetry={load} />
-        <Button label="Back to Mock test" kind="ghost" onPress={leave} />
+        <Button label="Back to Tests" kind="ghost" onPress={leave} />
       </View>
     );
   }
@@ -105,37 +106,20 @@ function AnswerRoom() {
   const last = idx === paper.prompts.length - 1;
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.bg }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
-      <View style={{ backgroundColor: t.panel, paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 12, flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Txt size={18} weight="700" numberOfLines={1} style={{ color: "#ffffff", flex: 1 }}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : "height"}>
+      <Backdrop />
+      {phase === "write" ? (
+        <QuestionTop title={paper.title} sub={`${interview ? "Interview" : "Written answers"} • ${paper.marks} marks each`} n={idx + 1} total={paper.prompts.length} time={clock(left)} low={left <= 60} onBack={askExit} backLabel="Exit" exit />
+      ) : (
+        <Txt size={22} weight="700" style={{ paddingTop: insets.top + 16, paddingHorizontal: 16 }}>
           {paper.title}
         </Txt>
-        {phase === "write" ? (
-          <>
-            <View accessibilityRole="timer" accessibilityLabel={`Time left ${clock(left)}`} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: left <= 60 ? "#ffffff" : "rgba(255,255,255,0.15)" }}>
-              <Txt size={18} weight="700" style={{ color: left <= 60 ? "#c62a1c" : "#ffffff" }}>
-                {clock(left)}
-              </Txt>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Exit" hitSlop={8} onPress={() => (tap(), askExit())} style={{ borderRadius: 999, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)", paddingHorizontal: 14, paddingVertical: 6 }}>
-              <Txt weight="700" style={{ color: "#ffffff" }}>
-                Exit
-              </Txt>
-            </Pressable>
-          </>
-        ) : null}
-      </View>
+      )}
 
       <ScrollView contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
         {phase === "write" ? (
           <>
-            <Meter value={(idx / paper.prompts.length) * 100} color={t.brand} track={t.border} />
-            <Txt color="muted">
-              Question {idx + 1} of {paper.prompts.length}. {paper.marks} marks
-            </Txt>
-            <Txt size={21} read weight="600">
-              {paper.prompts[idx]}
-            </Txt>
+            <QuestionCard n={idx + 1} total={paper.prompts.length} tag={`${paper.marks} marks`} text={paper.prompts[idx]} />
             <TextInput
               value={answers[idx]}
               onChangeText={(v) => setAnswers((a) => a.map((x, i) => (i === idx ? v : x)))}
@@ -158,7 +142,7 @@ function AnswerRoom() {
           error ? (
             <>
               <ErrorBox message={error} onRetry={answers.some((a) => a.trim()) ? () => void mark() : undefined} />
-              <Button label="Back to Mock test" kind="ghost" onPress={leave} />
+              <Button label="Back to Tests" kind="ghost" onPress={leave} />
             </>
           ) : (
             <View style={{ alignItems: "center", gap: 14, paddingVertical: 60 }} accessibilityLiveRegion="polite">
@@ -218,7 +202,7 @@ function AnswerRoom() {
                 </View>
               </Card>
             ))}
-            <Button label="Back to Mock test" onPress={leave} />
+            <Button label="Back to Tests" onPress={leave} />
           </>
         ) : null}
       </ScrollView>

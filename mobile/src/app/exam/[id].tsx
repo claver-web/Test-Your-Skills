@@ -1,10 +1,11 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, Modal, Pressable, ScrollView, View } from "react-native";
+import { BackHandler, Modal, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RequireAuth } from "@/components/guard";
-import { Meter, Tappable, tap } from "@/components/motion";
-import { Bubble, Button, ErrorBox, Loading, Txt } from "@/components/ui";
+import { tap } from "@/components/motion";
+import { OptionRow, QuestionCard, QuestionTop } from "@/components/question";
+import { Backdrop, Button, ErrorBox, Loading, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useTheme } from "@/lib/theme";
 
@@ -107,7 +108,8 @@ function ExamRoom() {
   if (!view) {
     if (!error) return <Loading label="Handing out your paper…" />;
     return (
-      <View style={{ flex: 1, backgroundColor: t.bg, padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+      <View style={{ flex: 1, padding: 16, paddingTop: insets.top + 16, gap: 12 }}>
+        <Backdrop />
         <ErrorBox message={error} onRetry={load} />
         <Button label="Back to Home" kind="ghost" onPress={() => router.replace("/")} />
       </View>
@@ -149,59 +151,22 @@ function ExamRoom() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.bg }}>
-      <View style={{ backgroundColor: t.panel, paddingTop: insets.top + 10, paddingHorizontal: 16, paddingBottom: 12, flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <View style={{ flex: 1 }}>
-          <Txt size={18} weight="700" numberOfLines={1} style={{ color: "#ffffff" }}>
-            {view.session.title}
-          </Txt>
-          <Txt size={13} style={{ color: "#dbe6f5" }}>
-            Question {idx + 1} of {total}
-          </Txt>
-        </View>
-        <View accessibilityRole="timer" accessibilityLabel={`Time left ${clock(left ?? 0)}`} style={{ borderRadius: 999, paddingHorizontal: 12, paddingVertical: 5, backgroundColor: low ? "#ffffff" : "rgba(255,255,255,0.15)" }}>
-          <Txt size={18} weight="700" style={{ color: low ? "#c62a1c" : "#ffffff", fontVariant: ["tabular-nums"] }}>
-            {left === null ? "" : clock(left)}
-          </Txt>
-        </View>
-        <Pressable accessibilityRole="button" accessibilityLabel="Exit the test" hitSlop={8} onPress={() => (tap(), setLeaving(true))} style={{ borderRadius: 999, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.6)", paddingHorizontal: 14, paddingVertical: 6 }}>
-          <Txt weight="700" style={{ color: "#ffffff" }}>
-            Exit
-          </Txt>
-        </Pressable>
-      </View>
+    <View style={{ flex: 1 }}>
+      <Backdrop />
+      <QuestionTop title={view.session.title} sub={`Mock test • ${total} questions`} n={idx + 1} total={total} time={left === null ? "" : clock(left)} low={low} onBack={() => setLeaving(true)} backLabel="Exit the test" exit />
 
-      <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, gap: 14, paddingBottom: 24 }}>
-        <Meter value={(idx / total) * 100} color={t.brand} track={t.border} />
-        <Txt color="muted">
-          {here.name}, question {here.n} of {here.count}. {q.topic}. Right +{here.marks}, wrong {here.negative ? `−${here.negative}` : "0"}.
-        </Txt>
-        <Txt size={22} read weight="600">
-          {stem(q.text)}
-        </Txt>
-        <View style={{ gap: 10 }} accessibilityRole="radiogroup">
+      <ScrollView ref={scroller} contentContainerStyle={{ padding: 16, paddingTop: 6, gap: 14, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+        <QuestionCard n={here.n} total={here.count} tag={`${here.name} • ${q.topic}`} text={stem(q.text)} note={`Right +${here.marks} • Wrong ${here.negative ? `−${here.negative}` : "0"}`} />
+        <View style={{ gap: 12 }} accessibilityRole="radiogroup">
           {q.options.map((o, i) => (
-            <Tappable
-              key={`${q.id}-${i}`}
-              accessibilityRole="radio"
-              accessibilityLabel={`Option ${L(i)}: ${o}`}
-              accessibilityState={{ checked: picked === i, disabled: busy }}
-              disabled={busy}
-              onPress={() => (tap(), setPicked(picked === i ? null : i))}
-              style={{ flexDirection: "row", gap: 12, alignItems: "center", padding: 11, borderRadius: 20, borderWidth: 2, borderColor: picked === i ? t.brand : t.border, backgroundColor: picked === i ? t.brandSoft : t.surface }}
-            >
-              <Bubble letter={L(i)} state={picked === i ? "on" : undefined} size={44} />
-              <Txt read size={18} style={{ flex: 1 }}>
-                {o}
-              </Txt>
-            </Tappable>
+            <OptionRow key={`${q.id}-${i}`} radio letter={L(i)} text={o} state={picked === i ? "on" : undefined} selected={picked === i} disabled={busy} onPress={() => (tap(), setPicked(picked === i ? null : i))} />
           ))}
         </View>
         {error ? <ErrorBox message={error} /> : null}
       </ScrollView>
 
-      <View style={{ padding: 16, paddingBottom: insets.bottom + 12, backgroundColor: t.surface, gap: 8 }}>
-        <Button label={last ? "Submit test" : picked === null ? "Skip" : "Save and next"} busy={busy && !leaving} onPress={() => void next()} />
+      <View style={{ padding: 16, paddingBottom: insets.bottom + 12, backgroundColor: "#07153a", borderTopWidth: 1, borderTopColor: "#1a2f66", gap: 8 }}>
+        <Button icon={last ? undefined : "next"} label={last ? "Submit test" : picked === null ? "Skip" : "Save and next"} busy={busy && !leaving} onPress={() => void next()} />
         <Txt size={13} color="muted" style={{ textAlign: "center" }}>
           You cannot come back to a question after moving on.
         </Txt>

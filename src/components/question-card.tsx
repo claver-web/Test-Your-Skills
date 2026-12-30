@@ -146,7 +146,7 @@ export function QuestionCard({
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         {!reveal && (
-          <button type="button" onClick={() => setShown(true)} className="rounded-full bg-ink px-4 py-1.5 text-[15px] font-semibold text-surface hover:opacity-90">
+          <button type="button" onClick={() => setShown(true)} className="rounded-full bg-fill px-4 py-1.5 text-[15px] font-semibold text-white hover:opacity-90">
             Show answer
           </button>
         )}
@@ -183,7 +183,7 @@ export function QuestionCard({
           <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder="Your note, shortcut or mnemonic…" className="flex-1 rounded-lg border-2 border-line bg-surface px-3 py-2 text-base outline-none focus:border-brand" />
           <button
             type="button"
-            className="self-end rounded-lg bg-brand px-3 py-2 text-sm font-medium text-brand-fg"
+            className="self-end rounded-lg bg-fill px-3 py-2 text-sm font-medium text-brand-fg"
             onClick={async () => {
               const r = await patch({ note: draft });
               if (r) {

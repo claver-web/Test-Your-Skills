@@ -75,7 +75,7 @@ export function LessonView({
         </div>
         <div className="flex gap-1" role="progressbar" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={n + 1}>
           {steps.map((_, i) => (
-            <button key={i} onClick={() => setN(i)} aria-label={`Go to step ${i + 1}`} className={cx("h-3 flex-1 rounded-[4px] transition-colors", i <= n ? "bg-omr" : "bg-line/60 hover:bg-line")} />
+            <button key={i} onClick={() => setN(i)} aria-label={`Go to step ${i + 1}`} className={cx("h-3 flex-1 rounded-[4px] transition-colors", i <= n ? "bg-fill" : "bg-line/60 hover:bg-line")} />
           ))}
         </div>
       </div>
@@ -204,7 +204,7 @@ function ExampleBlock({ ex, revealed, onReveal, onAll, onStuck }: { ex: Lesson["
       <ol className="mt-4 space-y-2.5">
         {ex.steps.slice(0, Math.min(revealed, total)).map((s, i) => (
           <li key={i} className="pop-in flex gap-3 rounded-xl bg-surface-2 px-4 py-3">
-            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand text-xs font-semibold text-brand-fg">{i + 1}</span>
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-fill text-xs font-semibold text-brand-fg">{i + 1}</span>
             <Md className="leading-relaxed">{s}</Md>
           </li>
         ))}

@@ -42,7 +42,7 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
     <Link
       href={s === "india" ? "/current-affairs" : "/current-affairs?scope=world"}
       aria-current={scope === s ? "page" : undefined}
-      className={cx("flex-1 rounded-full px-6 py-2 text-center text-[15px] font-semibold sm:flex-none", scope === s ? "bg-ink text-surface" : "hover:bg-surface-2")}
+      className={cx("flex-1 rounded-full px-6 py-2 text-center text-[15px] font-semibold sm:flex-none", scope === s ? "bg-fill text-white" : "hover:bg-surface-2")}
     >
       {label}
     </Link>

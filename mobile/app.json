@@ -1,12 +1,12 @@
 {
   "expo": {
-    "name": "ExamPrep AI",
+    "name": "GovExam Pro",
     "slug": "examprep-ai",
-    "version": "1.0.2",
+    "version": "1.0.3",
     "scheme": "examprep",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.examprep.ai"
@@ -14,13 +14,13 @@
     "android": {
       "package": "com.examprep.ai",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#071c52",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "versionCode": 3
+      "versionCode": 4
     },
     "web": {
       "favicon": "./assets/favicon.png"

@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, RefreshControl, View } from "react-native";
 import { Reveal, Tappable, tap } from "@/components/motion";
-import { Button, Card, Chip, ErrorBox, Row, Screen, Title, Txt } from "@/components/ui";
+import { Button, Card, CardHead, ErrorBox, PageHead, Pill, Row, Screen, Segmented, Txt } from "@/components/ui";
 import { api, streamNdjson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { startSession } from "@/lib/sessions";
@@ -123,19 +123,24 @@ export default function News() {
         />
       }
     >
-      <Title>Current Affairs</Title>
-      <Row>
-        <Chip label="India" on={scope === "india"} onPress={() => pick("india")} />
-        <Chip label="World" on={scope === "world"} onPress={() => pick("world")} />
-      </Row>
+      <PageHead title="Current Affairs" sub="News that turns into marks" />
+      <Segmented
+        value={scope}
+        onChange={pick}
+        options={[
+          { value: "india", label: "India", icon: "flag" },
+          { value: "world", label: "World", icon: "globe" },
+        ]}
+      />
 
-      <Card>
+      <Card style={{ gap: 14 }}>
+        <CardHead icon="news" title="Get the latest" />
         <Txt size={14} color="muted">
           The AI agent reads the latest newspapers, writes study notes and makes questions. Each fetch uses one AI use, and is free if repeated soon.
         </Txt>
         <Row>
           <View style={{ flex: 1 }}>
-            <Button label="Get today's news" busy={fetching === "today"} disabled={!!fetching} onPress={() => getNews("today")} />
+            <Button label="Today's news" busy={fetching === "today"} disabled={!!fetching} onPress={() => getNews("today")} />
           </View>
           <View style={{ flex: 1 }}>
             <Button label="This week" kind="ghost" busy={fetching === "week"} disabled={!!fetching} onPress={() => getNews("week")} />
@@ -146,7 +151,7 @@ export default function News() {
 
       {error ? <ErrorBox message={error} /> : null}
 
-      {recent.length > 0 && <Button label="Practise recent news" kind="ghost" busy={practising} onPress={practise} />}
+      {recent.length > 0 && <Button label="Practise recent news" icon="next" busy={practising} onPress={practise} />}
 
       {groups.map((g) => (
         <View key={g.day} style={{ gap: 8 }}>
@@ -156,27 +161,23 @@ export default function News() {
           {g.list.map((n, i) => (
             <Reveal key={n.id} index={i}><Tappable onPress={() => (tap(), router.push(`/news/${n.id}`))} accessibilityRole="button" accessibilityLabel={n.title}>
               <Card>
-                <Txt size={14} color="brand" weight="700">
-                  {n.category}
-                </Txt>
+                <Row style={{ justifyContent: "space-between" }}>
+                  <Pill label={n.category} />
+                  {n.questions > 0 ? <Pill label={`${n.questions} questions`} tone="violet" /> : null}
+                </Row>
                 <Txt weight="700" size={19}>
                   {n.title}
                 </Txt>
                 <Txt size={15} color="muted" numberOfLines={3}>
                   {n.summary}
                 </Txt>
-                {n.questions > 0 && (
-                  <Txt size={12} color="muted">
-                    {n.questions} questions
-                  </Txt>
-                )}
               </Card>
             </Tappable></Reveal>
           ))}
         </View>
       ))}
 
-      {items.length === 0 && !error && !fetching && <Txt color="muted">No stories yet. Press "Get today's news".</Txt>}
+      {items.length === 0 && !error && !fetching && <Txt color="muted">No stories yet. Press "Today's news".</Txt>}
       {page < pages && <Button label="Show older" kind="ghost" onPress={() => load(scope, page + 1)} />}
     </Screen>
   );

@@ -158,7 +158,7 @@ export default function ChatPanel({
             )}
             {msgs.map((m, i) => (
               <div key={i} className={cx("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                <div className={cx("max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed", m.role === "user" ? "bg-brand text-brand-fg" : "bg-surface-2")}>
+                <div className={cx("max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed", m.role === "user" ? "bg-fill text-brand-fg" : "bg-surface-2")}>
                   {m.role === "assistant" ? (
                     <div className="prose-chat">
                       {m.content ? <ReactMarkdown remarkPlugins={[remarkGfm]} disallowedElements={["img"]}>{m.content}</ReactMarkdown> : busy && i === msgs.length - 1 ? <span className="text-muted">{status || "Thinking…"}</span> : null}
