@@ -58,7 +58,7 @@ export function GuruProvider({ children }: { children: ReactNode }) {
         hidden={exam}
         onClick={() => setOpen((v) => !v)}
         aria-label={open ? "Close Guru chat" : "Ask Guru, your AI mentor"}
-        className="fixed bottom-28 right-4 z-40 flex items-center gap-2.5 [&[hidden]]:hidden rounded-full bg-fill p-1.5 text-base font-bold text-white transition-transform hover:-rotate-2 active:scale-95 sm:pr-5 md:bottom-6 md:right-6"
+        className="no-print fixed bottom-5 right-4 z-40 flex items-center gap-2.5 [&[hidden]]:hidden rounded-full bg-fill p-1.5 text-base font-bold text-white transition-transform hover:-rotate-2 active:scale-95 sm:pr-5 md:bottom-6 md:right-6"
       >
         <Bubble letter="G" state="on" size="3rem" className="[--c:var(--hi)] [--on-c:#0a1a3f]" />
         <span className="hidden sm:inline">Ask Guru</span>

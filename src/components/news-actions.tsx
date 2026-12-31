@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { readNdjson } from "@/lib/ndjson";
-import { Icon, type IconName } from "./icon";
+import { Icon } from "./icon";
 import { useSeconds } from "./loading-line";
 import { button, cx } from "./ui";
 
@@ -149,19 +149,6 @@ export function NewsDesk({ scope, period, hasAi, storyIds, testIds, children }: 
 }
 
 const JOBS = { fetch: "fetchNews", mcqs: "createMcqs", test: "takeTest" } as const;
-export const TILE = "press flex min-h-32 flex-col items-center justify-center gap-2 rounded-[1.25rem] border border-white/15 px-1 py-4 text-center text-[13px] font-semibold leading-tight hover:brightness-110 disabled:opacity-50 sm:text-base";
-
-export function TileFace({ icon, children }: { icon: IconName; children: ReactNode }) {
-  return (
-    <>
-      <span className="grid size-12 place-items-center rounded-full bg-white/15 sm:size-14">
-        <Icon name={icon} size={28} />
-      </span>
-      <span>{children}</span>
-    </>
-  );
-}
-
 /** A button anywhere inside NewsDesk that starts one of its jobs. */
 export function NewsButton({ job, className, children }: { job: keyof typeof JOBS; className: string; children: ReactNode }) {
   const desk = useContext(Ctx)!;

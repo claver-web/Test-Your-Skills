@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { getAccount } from "@/lib/accounts";
 import { PasswordForm } from "@/components/password-form";
-import { BRAND, TAGLINE } from "@/lib/brand";
+import { Logo } from "@/components/site-header";
+import { TAGLINE } from "@/lib/brand";
 import { signInWithGoogle } from "../actions";
 
 export const metadata: Metadata = { title: "Sign in" };
@@ -23,15 +25,9 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
     <main className="grid min-h-screen lg:grid-cols-[1.1fr_1fr]">
       {/* eslint-disable @next/next/no-img-element */}
       <div className="relative flex min-h-64 flex-col justify-between overflow-hidden px-6 pt-8 lg:min-h-0 lg:px-16 lg:pt-12">
-        <p className="flex items-center gap-3">
-          <img src="/art/trophy.webp" alt="" width={62} height={54} />
-          <span>
-            <span className="block text-2xl font-bold leading-tight">
-              {BRAND[0]} <span className="text-hi">{BRAND[1]}</span>
-            </span>
-            <span className="block text-sm text-muted">{TAGLINE}</span>
-          </span>
-        </p>
+        <Link href="/" aria-label="Home" className="self-start">
+          <Logo tagline={TAGLINE} />
+        </Link>
         <div className="mt-6 max-w-[55%] pb-10 lg:mt-0 lg:max-w-xl lg:pb-0">
           <p className="text-2xl font-bold leading-tight lg:text-5xl">Your dream government job is just a step away!</p>
           <p className="mt-4 hidden max-w-md text-lg text-muted lg:block">Practise MCQs and full mock tests for UPSC, SSC, Railway and Banking, on the website and on your phone.</p>

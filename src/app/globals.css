@@ -63,7 +63,7 @@ html {
 }
 
 body {
-  background: linear-gradient(180deg, #08205c 0, #041238 28rem, var(--bg) 60rem) var(--bg) no-repeat;
+  background: linear-gradient(180deg, #05133d 0, #030f30 34rem, #020a22 70rem) #020a22 no-repeat;
   color: var(--text);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -79,7 +79,52 @@ h3 {
   text-wrap: balance;
 }
 
+h1.hero-type {
+  font-family: var(--font-hero), var(--font-ui), sans-serif;
+  font-size: clamp(2.2rem, 4vw, 5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
 @layer components {
+  /* The width every page shares. */
+  .wrap {
+    width: 100%;
+    max-width: 96rem;
+    margin-inline: auto;
+    padding-inline: clamp(1rem, 2.4vw, 2.5rem);
+  }
+  /* Lets the home page break out of the usual column. */
+  .full-bleed {
+    width: 100vw;
+    margin-left: calc(50% - 50vw);
+    margin-top: -2.25rem;
+    margin-bottom: -5rem;
+  }
+  /* The hero picture melts into the page. */
+  .hero-art {
+    z-index: -1;
+    mask-image: linear-gradient(to bottom, transparent, black 16%, black 88%, transparent);
+  }
+  @media (min-width: 64rem) {
+    .hero-art {
+      mask-image: linear-gradient(to right, transparent, black 7%), linear-gradient(to bottom, black 88%, transparent);
+      mask-composite: intersect;
+    }
+  }
+  /* Reading pages: about, privacy, terms. */
+  .info {
+    font-size: 1.125rem;
+    line-height: 1.75;
+  }
+  .info h1 { font-size: 2.5rem; font-weight: 700; }
+  .info h2 { margin-top: 2.25rem; font-size: 1.5rem; font-weight: 700; }
+  .info p { margin-top: 0.85rem; }
+  .info ul { margin-top: 0.85rem; list-style: disc; padding-left: 1.4rem; }
+  .info li { margin-top: 0.4rem; }
+  .info li::marker { color: var(--hi); }
+
   /* Questions and lessons: roomy, and Hindi papers get real Devanagari from the same family. */
   .read {
     line-height: 1.6;
@@ -259,6 +304,18 @@ h3 {
     background-position: -200% 0;
   }
 }
+/* Saving a report or digest as a PDF: dark text on white, without the menus. */
+@media print {
+  :root {
+    --bg: #fff; --surface: #fff; --surface-2: #e8ecf5; --border: #b9c2d6; --text: #111; --muted: #444; --brand: #0b4fc4; --brand-soft: #e6eeff; --hi: #8a5a00;
+    --good: #0a6b41; --good-soft: #e2f5ea; --bad: #a32020; --bad-soft: #fdeaea; --warn: #7a4b00; --warn-soft: #fdf1dc; --card: none;
+  }
+  html { color-scheme: light; }
+  body { background: #fff !important; }
+  body > * header.sticky, footer, .no-print { display: none !important; }
+  section, article, li, tr { break-inside: avoid; }
+}
+
 /* Shown while the server or the AI is working. */
 .bob {
   animation: bob 1.4s ease-in-out infinite;

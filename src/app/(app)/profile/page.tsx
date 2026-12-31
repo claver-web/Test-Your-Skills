@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { signOutAction } from "@/app/actions";
 import { Icon, type IconName } from "@/components/icon";
-import { Avatar } from "@/components/nav";
+import { Avatar } from "@/components/site-header";
 import { Badge, Card, button } from "@/components/ui";
 import { aiStatus, isAdmin } from "@/lib/accounts";
 import { BRAND_NAME } from "@/lib/brand";
@@ -21,7 +21,7 @@ export default async function ProfilePage() {
     { href: "/library", title: "Questions", body: "Browse, search and bookmark", icon: "questions" },
     { href: "/upload", title: "Add questions", body: "From a PDF, Excel or CSV file", icon: "upload" },
     { href: "/pricing", title: "Plan and pricing", body: pro ? "You are on Pro" : "See what Pro adds", icon: "star" },
-    ...(isAdmin(user) ? [{ href: "/admin", title: "Admin", body: "Sample papers and question review", icon: "admin" as const }] : []),
+    ...(isAdmin(user) ? [{ href: "/admin", title: "Admin", body: "Sample papers and question review", icon: "admin" as const }, { href: "/admin/messages", title: "Messages", body: "From the contact form", icon: "chat" as const }] : []),
   ];
   return (
     <div className="mx-auto max-w-3xl space-y-5">

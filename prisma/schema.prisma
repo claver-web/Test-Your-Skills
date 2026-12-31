@@ -161,3 +161,15 @@ model Mcq {
   @@index([ownerId])
   @@index([updatedAt])
 }
+
+/// A message sent from the form on the About page. The owner reads them at /admin/messages.
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  exam      String   @default("")
+  message   String
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}

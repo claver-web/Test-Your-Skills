@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SessionView } from "@/lib/session-view";
 import { Bubble, Burst, Marks } from "./bubble";
 import { useGuru } from "./guru";
+import { Icon } from "./icon";
 import { QuestionMeta } from "./question-card";
 import { QuestionText } from "./question-text";
 import { Badge, Card, Stat, button, cx, fmtTime } from "./ui";
@@ -13,6 +14,7 @@ import { Badge, Card, Stat, button, cx, fmtTime } from "./ui";
 type Q = SessionView["questions"][number];
 type Reveal = NonNullable<Q["reveal"]>;
 const L = (i: number) => String.fromCharCode(65 + i);
+const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 export function SessionPlayer({ view }: { view: SessionView }) {
   return view.session.finishedAt ? <Review view={view} /> : <Live view={view} />;
@@ -182,11 +184,22 @@ function Live({ view }: { view: SessionView }) {
 
       <Marks total={questions.length} done={answered} label="Questions answered" className="mb-5" />
 
-      <div className="grid gap-5 lg:grid-cols-[1fr_252px]">
+      <div className={cx("grid gap-5", isTest && "lg:grid-cols-[1fr_252px]")}>
         <Card className="p-5 sm:p-7">
           <div className="mb-3 flex items-start justify-between gap-3">
-            <div className="text-sm text-muted">
-              Question {idx + 1} of {questions.length}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-muted">
+              <span className="text-xl font-bold text-ink">
+                Question {idx + 1} of {questions.length}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <Icon name="clock" size={19} /> Time spent: <b className="tabular-nums text-ink">{clock(Math.round(timeOn(q.id, true)))}</b>
+              </span>
+              {isTest && (
+                <span>
+                  Marks: <b className="text-good">+{session.marks ?? 1}</b>
+                  {session.negativeMarking > 0 && <b className="text-bad"> | −{session.negativeMarking}</b>}
+                </span>
+              )}
             </div>
             <div className="flex items-center gap-1">
               {isTest && (
@@ -222,7 +235,7 @@ function Live({ view }: { view: SessionView }) {
 
           <p className="read mt-4 whitespace-pre-line text-2xl font-semibold leading-snug"><QuestionText text={q.text} /></p>
 
-          <ul className="mt-6 space-y-3" role="radiogroup" aria-label="Options" data-fresh={fresh === q.id || undefined}>
+          <ul className={cx("mt-6 grid gap-3", q.options.every((o) => o.length <= 60) && "sm:grid-cols-2", q.options.length === 4 && q.options.every((o) => o.length <= 16) && "2xl:grid-cols-4")} role="radiogroup" aria-label="Options" data-fresh={fresh === q.id || undefined}>
             {q.options.map((o, i) => {
               const isSel = sel === i;
               const isCorrect = !!rev && i === rev.answerIndex;
@@ -236,10 +249,13 @@ function Live({ view }: { view: SessionView }) {
                     disabled={!isTest && !!rev}
                     onClick={() => (isTest && isSel ? (setPicked((p) => ({ ...p, [q.id]: null })), save(q.id, null, flags[q.id])) : choose(i))}
                     data-verdict={isCorrect ? "right" : isWrong ? "wrong" : isSel ? "on" : undefined}
-                    className="answer flex w-full items-start gap-4 rounded-2xl p-3 text-left"
+                    className="answer flex h-full w-full items-center gap-4 rounded-2xl p-3 text-left"
                   >
                     <Bubble letter={L(i)} state={isCorrect ? "right" : isWrong ? "wrong" : isSel ? "on" : undefined} size="2.75rem" burst={isCorrect && isSel && fresh === q.id} />
-                    <span className="self-center text-lg leading-snug">{o}</span>
+                    <span className="text-lg leading-snug">
+                      {o}
+                      {isCorrect && <span className="mt-1 block w-fit rounded-full bg-[var(--good-fill)] px-2.5 text-sm font-semibold">Correct Answer</span>}
+                    </span>
                   </button>
                 </li>
               );
@@ -247,9 +263,16 @@ function Live({ view }: { view: SessionView }) {
           </ul>
 
           {rev && !isTest && (
-            <div className={cx("pop-in mt-5 rounded-2xl p-5 leading-relaxed", sel === rev.answerIndex ? "bg-good-soft" : "bg-bad-soft")} aria-live="polite">
+            <div className="pop-in mt-5 rounded-2xl border border-[#1f7f8c] bg-[linear-gradient(120deg,#0c3a4c,#0a2f3f)] p-5 leading-relaxed" aria-live="polite">
               <p className="font-display text-xl font-bold">{sel === rev.answerIndex ? <span className="text-good">That’s right</span> : <span className="text-bad">Not this time. The answer is {L(rev.answerIndex)}.</span>}</p>
-              {rev.explanation && <p className="mt-2 whitespace-pre-line text-base">{rev.explanation}</p>}
+              {rev.explanation && (
+                <>
+                  <h2 className="mt-3 flex items-center gap-2 text-lg font-bold text-[#62d4ff]">
+                    <Icon name="bulb" size={21} className="text-hi" /> Detailed Explanation
+                  </h2>
+                  <p className="read mt-1 whitespace-pre-line text-lg">{rev.explanation}</p>
+                </>
+              )}
               {!rev.answerFromSource && <p className="mt-2 text-xs text-warn">This answer was worked out by the AI or collected from the web, so verify it if it matters.</p>}
               <button
                 className={button("secondary", "mt-3")}
@@ -268,7 +291,7 @@ function Live({ view }: { view: SessionView }) {
 
           <div className="mt-6 flex items-center justify-between gap-2">
             <button className={button("secondary")} onClick={() => goto(idx - 1)} disabled={idx === 0}>
-              Previous
+              Previous Question
             </button>
             {isTest && sel != null && (
               <button className={button("ghost")} onClick={() => (setPicked((p) => ({ ...p, [q.id]: null })), save(q.id, null, flags[q.id]))}>
@@ -277,7 +300,7 @@ function Live({ view }: { view: SessionView }) {
             )}
             {idx < questions.length - 1 ? (
               <button className={button("primary")} onClick={() => goto(idx + 1)}>
-                {sel == null ? "Skip" : isTest ? "Save and next" : "Next"}
+                {sel == null ? "Skip" : isTest ? "Save and next" : "Next Question"} <Icon name="next" size={18} />
               </button>
             ) : (
               <button className={button("primary")} onClick={() => setConfirmEnd(true)}>
@@ -287,7 +310,7 @@ function Live({ view }: { view: SessionView }) {
           </div>
         </Card>
 
-        <aside className="lg:sticky lg:top-6 lg:self-start">
+        <aside className={cx(isTest && "lg:sticky lg:top-24 lg:self-start")}>
           <Card className="p-4">
             <div className="mb-3 font-display text-lg font-bold">Questions</div>
             <div className="flex flex-wrap gap-1.5">

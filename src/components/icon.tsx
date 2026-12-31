@@ -32,6 +32,17 @@ const PATHS = {
   right: "M9 6l6 6-6 6",
   bolt: "M13 3L5 14h6l-1 7 8-11h-6l1-7z",
   trend: "M4 17l6-6 4 4 7-8m-5 0h5v5",
+  menu: "M4 7h16M4 12h16M4 17h16",
+  close: "M6 6l12 12M18 6L6 18",
+  rocket: "M5 15c-1.500 1-2 5-2 5s4-.500 5-2m-1-5l4 4c5-2 9-7 9-13-6 0-11 4-13 9zm0 0H4l3-4h3m1 8v3l4-3v-3M15 9v.01",
+  search: "M11 18a7 7 0 100-14 7 7 0 000 14zm5-2l5 5",
+  share: "M18 8a3 3 0 100-6 3 3 0 000 6zM6 15a3 3 0 100-6 3 3 0 000 6zm12 7a3 3 0 100-6 3 3 0 000 6zM8.600 13.500l6.800 4m0-11l-6.800 4",
+  download: "M12 4v11m-5-5l5 5 5-5M4 20h16",
+  shield: "M12 3l8 3v6c0 5-3.500 8-8 9-4.500-1-8-4-8-9V6l8-3zm0 0v18",
+  medal: "M12 14a6 6 0 100-12 6 6 0 000 12zm-3.500-1L7 22l5-3 5 3-1.500-9",
+  train: "M7 3h10a2 2 0 012 2v10a3 3 0 01-3 3H8a3 3 0 01-3-3V5a2 2 0 012-2zM5 11h14M9 15v.01M15 15v.01M8 18l-2 3m10-3l2 3",
+  bank: "M3 9l9-6 9 6H3zm2 3v6m5-6v6m4-6v6m5-6v6M3 21h18",
+  flag: "M5 21V4m0 1c5-3 8 3 14 0v9c-6 3-9-3-14 0",
 };
 export type IconName = keyof typeof PATHS;
 
@@ -42,3 +53,6 @@ export function Icon({ name, size = 22, className }: { name: IconName; size?: nu
     </svg>
   );
 }
+
+/** The picture for each exam board in lib/exams.ts. */
+export const BOARD_ICON: Record<string, IconName> = { SSC: "medal", UPSC: "bank", Railway: "train", Banking: "bank", "State PSC": "flag", Defence: "shield" };
