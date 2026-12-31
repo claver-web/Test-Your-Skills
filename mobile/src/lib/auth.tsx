@@ -29,17 +29,31 @@ interface AuthApi {
 }
 
 const KEY = "examprep.token";
+/** The account as last seen, so the app can open at once and check with the server afterwards. */
+const ME = "examprep.me";
+const savedMe = async (): Promise<Me | null> => {
+  try {
+    const me = JSON.parse((await SecureStore.getItemAsync(ME)) ?? "null") as Me | null;
+    return me && typeof me.id === "string" && typeof me.name === "string" ? me : null;
+  } catch {
+    return null;
+  }
+};
 const Ctx = createContext<AuthApi>({ user: null, loading: true, signIn: async () => {}, signInWithPassword: async () => {}, signOut: async () => {}, refresh: async () => {} });
 export const useAuth = () => useContext(Ctx);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<Me | null>(null);
+  const [user, show] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const setUser = useCallback((me: Me) => {
+    show(me);
+    void SecureStore.setItemAsync(ME, JSON.stringify(me)).catch(() => {});
+  }, []);
 
   const clear = useCallback(async () => {
     setToken(null);
-    setUser(null);
-    await SecureStore.deleteItemAsync(KEY).catch(() => {});
+    show(null);
+    await Promise.all([KEY, ME].map((k) => SecureStore.deleteItemAsync(k).catch(() => {})));
   }, []);
 
   // Start: use the saved token if it still works.
@@ -50,6 +64,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const saved = await SecureStore.getItemAsync(KEY);
         if (saved) {
           setToken(saved);
+          const me = await savedMe();
+          if (me) {
+            show(me);
+            setLoading(false);
+          }
           const r = await api<{ user: Me }>("/api/me");
           setUser(r.user);
         }
@@ -61,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })();
     return () => setOnSignedOut(null);
-  }, [clear]);
+  }, [clear, setUser]);
 
   const signIn = useCallback(async () => {
     // The phone's browser handles Google sign-in on the server and comes back to the app with a one-time code.
@@ -76,14 +95,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await SecureStore.setItemAsync(KEY, r.token);
     setToken(r.token);
     setUser(r.user);
-  }, []);
+  }, [setUser]);
 
   const signInWithPassword = useCallback(async ({ email, password, name }: { email: string; password: string; name?: string }) => {
     const r = await api<{ token: string; user: Me }>(name !== undefined ? "/api/mobile/register" : "/api/mobile/login", { body: name !== undefined ? { name, email, password } : { email, password } });
     await SecureStore.setItemAsync(KEY, r.token);
     setToken(r.token);
     setUser(r.user);
-  }, []);
+  }, [setUser]);
 
   const refresh = useCallback(async () => {
     try {
@@ -91,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch {
       /* keep what we have */
     }
-  }, []);
+  }, [setUser]);
 
   const value = useMemo(() => ({ user, loading, signIn, signInWithPassword, signOut: clear, refresh }), [user, loading, signIn, signInWithPassword, clear, refresh]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

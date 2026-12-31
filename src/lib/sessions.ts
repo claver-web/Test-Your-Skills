@@ -1,5 +1,6 @@
-import { filterQuestions, getDB, mutate, uid } from "./db";
+import { addPrivate, filterQuestions, getDB, mutate, uid } from "./db";
 import { marksAt, round2 } from "./marks";
+import { isMadeReasoning, reasoningQuestions } from "./reasoning";
 import { currentUserId } from "./scope";
 import { computeStats } from "./stats";
 import type { Question, QuestionFilters, Session } from "./types";
@@ -44,6 +45,20 @@ function spread(pool: Question[], count: number): Question[] {
 export function createSession(input: CreateSessionInput): Session | { error: string } {
   const db = getDB();
   let pool = filterQuestions(db, input.filters);
+  const { subject, subjects, ...narrower } = input.filters;
+  const wantsReasoning = subject === "Reasoning" || !!subjects?.includes("Reasoning");
+  const anySubject = !subject && !subjects?.length;
+  if (!Object.values(narrower).some(Boolean) && (wantsReasoning || (anySubject && (input.questionIds || input.pool === "wrong" || input.pool === "weak")))) {
+    // The app makes its own reasoning questions. Use ones this account has not answered yet, then make more.
+    const made = db.questions.filter(isMadeReasoning);
+    if (wantsReasoning && !input.questionIds && (!input.pool || input.pool === "all" || input.pool === "unattempted")) {
+      const done = new Set(db.attempts.map((a) => a.questionId));
+      const fresh = [...pool.filter((q) => q.subject === "Reasoning"), ...made].filter((q) => !done.has(q.id));
+      const need = Math.ceil(Math.min(input.count || 10, 200) / Math.max(1, subjects?.length ?? 1));
+      const extra = fresh.length < need ? addPrivate(reasoningQuestions(need - fresh.length)) : [];
+      pool = [...pool.filter((q) => q.subject !== "Reasoning"), ...fresh, ...extra];
+    } else pool = [...pool, ...made.filter((q) => !pool.includes(q))];
+  }
   if (input.questionIds) {
     const only = new Set(input.questionIds);
     pool = pool.filter((q) => only.has(q.id));

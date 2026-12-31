@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
-import { CATALOG_KEY, loadCatalog, saveCatalog, withoutCatalog } from "./catalog";
+import { after } from "next/server";
+import { CATALOG_KEY, catalogReady, catalogSample, loadCatalog, saveCatalog, withoutCatalog } from "./catalog";
 import { requireDatabase } from "./data-dir";
-import type { DB } from "./types";
+import type { DB, Question } from "./types";
 import {
   currentAppState,
   markCurrentAppStateDirty,
@@ -16,6 +17,7 @@ import {
   markCurrentUserDBSaved,
   pendingCatalog,
   setCurrentAppState,
+  setUnloadedQuestions,
   takePendingCatalog,
 } from "./scope";
 
@@ -25,15 +27,42 @@ const stateConflict = () => new Error("Data changed during this request. Reload 
 const isUniqueConstraint = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 
-export async function initializePersistence(userId: string): Promise<void> {
+/** Past this many questions, looking them up one by one is no quicker than loading the bank. */
+const QUICK_LIMIT = 4000;
+
+/** Which bank questions the home page and the progress figures need: the ones answered, and those in recent sessions. */
+function neededIds(db: Partial<DB>, own: Set<string>): string[] {
+  const recent = [...(db.sessions ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
+  const ids = new Set([...(db.attempts ?? []).map((a) => a.questionId), ...recent.flatMap((s) => s.questionIds)]);
+  return [...ids].filter((id) => !own.has(id));
+}
+
+/**
+ * Get a signed-in user's data ready. `quick` is for pages that only show figures: a server that has just started then
+ * answers without reading the whole question bank first, and reads it straight afterwards for the next page.
+ */
+export async function initializePersistence(userId: string, { quick = false } = {}): Promise<void> {
   const prisma = requireDatabase();
   const [userState, globalStates] = await Promise.all([
     prisma.userQuizState.findUnique({ where: { userId } }),
     prisma.appState.findMany({ where: { key: { in: [...STATE_KEYS, CATALOG_KEY] } } }),
   ]);
-  await loadCatalog(globalStates.find((s) => s.key === CATALOG_KEY)?.revision ?? 0);
+  const bankRevision = globalStates.find((s) => s.key === CATALOG_KEY)?.revision ?? 0;
   const { hydrateUserDB } = await import("./db");
-  hydrateUserDB(userId, userState?.data as DB | undefined, userState?.revision ?? 0, !!userState);
+  const saved = userState?.data as DB | undefined;
+  let bank: Question[] | undefined;
+  if (quick && !catalogReady(bankRevision)) {
+    const own = withoutCatalog(saved?.questions ?? []);
+    const ids = neededIds(saved ?? {}, new Set(own.map((q) => q.id)));
+    if (ids.length + own.length <= QUICK_LIMIT) {
+      const { found, rest } = await catalogSample(ids, own, !!saved?.settings?.agentQuestions);
+      bank = found;
+      setUnloadedQuestions(rest);
+      after(() => loadCatalog(bankRevision).catch(() => {}));
+    }
+  }
+  if (!bank) await loadCatalog(bankRevision);
+  hydrateUserDB(userId, saved, userState?.revision ?? 0, !!userState, bank);
   const byKey = new Map(globalStates.map((state) => [state.key, state]));
   for (const key of STATE_KEYS) {
     const state = byKey.get(key);

@@ -2,7 +2,7 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Image, Pressable, RefreshControl, View, useWindowDimensions } from "react-native";
 import { Icon, type IconName } from "@/components/icon";
-import { Reveal, Tappable, tap } from "@/components/motion";
+import { Reveal, Skeleton, Tappable, tap } from "@/components/motion";
 import { ART, Card, CardHead, ErrorBox, IconBadge, LinkRow, Ring, Row, Screen, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -45,13 +45,17 @@ function UploadBanner() {
   );
 }
 
-function Fact({ icon, color, value, label }: { icon: IconName; color: string; value: string; label: string }) {
+function Fact({ icon, color, value, label }: { icon: IconName; color: string; /** null while it loads */ value: string | null; label: string }) {
   return (
     <View accessible style={{ flex: 1, alignItems: "center", gap: 1 }}>
       <Icon name={icon} size={26} color={color} />
-      <Txt size={17} weight="700" numberOfLines={1}>
-        {value}
-      </Txt>
+      {value === null ? (
+        <Skeleton height={16} width={30} style={{ marginVertical: 4 }} />
+      ) : (
+        <Txt size={17} weight="700" numberOfLines={1}>
+          {value}
+        </Txt>
+      )}
       <Txt size={12} color="muted" numberOfLines={1}>
         {label}
       </Txt>
@@ -95,6 +99,8 @@ export default function Home() {
     }
   }
 
+  const waiting = !stats && !error;
+  const blank = waiting ? null : "–";
   const first = user?.name?.split(" ")[0] ?? "";
   const art = Math.min(width * 0.64, 380);
   const options: { key: string; title: string; body: string; icon: IconName; tone: "blue" | "orange" | "violet" | "green"; run: () => unknown }[] = [
@@ -200,22 +206,26 @@ export default function Home() {
         />
         <Row style={{ gap: 12 }}>
           <Ring value={stats?.accuracy ?? 0}>
-            <Txt size={24} weight="700">
-              {stats ? `${stats.accuracy}%` : "–"}
-            </Txt>
+            {waiting ? (
+              <Skeleton height={22} width={46} style={{ marginVertical: 6 }} />
+            ) : (
+              <Txt size={24} weight="700">
+                {stats ? `${stats.accuracy}%` : "–"}
+              </Txt>
+            )}
             <Txt size={12} color="muted" style={{ marginTop: -4 }}>
               Accuracy
             </Txt>
           </Ring>
           <View style={{ width: 1, height: 70, backgroundColor: t.border }} />
-          <Fact icon="practice" color={t.good} value={stats ? short(stats.testsTaken) : "–"} label="Tests" />
-          <Fact icon="bolt" color="#ff8a3d" value={stats ? String(stats.streakDays) : "–"} label="Day streak" />
-          <Fact icon="trophy" color={t.hi} value={stats ? short(stats.attempted) : "–"} label="Answered" />
+          <Fact icon="practice" color={t.good} value={stats ? short(stats.testsTaken) : blank} label="Tests" />
+          <Fact icon="bolt" color="#ff8a3d" value={stats ? String(stats.streakDays) : blank} label="Day streak" />
+          <Fact icon="trophy" color={t.hi} value={stats ? short(stats.attempted) : blank} label="Answered" />
         </Row>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: "#113a45" }}>
           <Txt size={18}>⭐</Txt>
           <Txt weight="600" style={{ flex: 1, color: "#ffdc7a" }}>
-            {stats?.attempted ? "Keep going! Every question counts." : "Answer your first question to start."}
+            {waiting ? "Loading your progress…" : stats?.attempted ? "Keep going! Every question counts." : "Answer your first question to start."}
           </Txt>
           <Icon name="trend" size={24} color={t.good} />
         </View>

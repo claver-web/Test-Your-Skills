@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import { Pressable, RefreshControl, View } from "react-native";
-import { Reveal, Tappable, tap } from "@/components/motion";
+import { Bob, Reveal, Sweep, Tappable, tap, useSeconds } from "@/components/motion";
+import { Icon } from "@/components/icon";
 import { Button, Card, CardHead, ErrorBox, PageHead, Pill, Row, Screen, Segmented, Txt } from "@/components/ui";
 import { api, streamNdjson } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { startSession } from "@/lib/sessions";
+import { useTheme } from "@/lib/theme";
 
 interface Story {
   id: string;
@@ -28,9 +30,45 @@ type NewsEvent = { type: "status"; message: string } | { type: "error"; message:
 const istDay = (offsetDays = 0) => new Date(Date.now() + 5.5 * 3600e3 - offsetDays * 86400e3).toISOString().slice(0, 10);
 const dayLabel = (d: string) => (d === istDay() ? "Today" : d === istDay(1) ? "Yesterday" : new Date(d + "T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }));
 
+type View_ = "today" | "week" | "all";
+
+/** Shown while the AI works, which takes about a minute. `step` is what the server says it is doing right now. */
+function Fetching({ period, step }: { period: "today" | "week"; step: string }) {
+  const t = useTheme();
+  const s = useSeconds();
+  return (
+    <View accessibilityRole="progressbar" accessibilityLabel={`AI is fetching ${period === "today" ? "today's" : "this week's"} news. Please wait.`} style={{ gap: 10, borderRadius: 18, padding: 16, backgroundColor: t.brandSoft }}>
+      <Row style={{ gap: 14 }}>
+        <Bob>
+          <Icon name="news" size={34} color={t.hi} />
+        </Bob>
+        <View style={{ flex: 1 }}>
+          <Txt size={17} weight="700">
+            AI is fetching {period === "today" ? "today’s" : "this week’s"} news
+          </Txt>
+          <Txt size={14} color="muted">
+            {s < 90 ? "Please wait. This usually takes about a minute." : "Taking longer than usual. Please wait a little more."}
+          </Txt>
+        </View>
+      </Row>
+      <Sweep />
+      <Row style={{ justifyContent: "space-between", gap: 10 }}>
+        <Txt size={14} style={{ flex: 1 }}>
+          {step}
+        </Txt>
+        <Txt size={14} color="muted" style={{ fontVariant: ["tabular-nums"] }}>
+          {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+        </Txt>
+      </Row>
+    </View>
+  );
+}
+
 export default function News() {
   const { refresh } = useAuth();
   const [scope, setScope] = useState<"india" | "world">("india");
+  const [view, setView] = useState<View_>("today");
+  const [listing, setListing] = useState(true);
   const [items, setItems] = useState<Story[]>([]);
   const [page, setPage] = useState(1);
   const [pages, setPages] = useState(1);
@@ -42,10 +80,10 @@ export default function News() {
   const [refreshing, setRefreshing] = useState(false);
   const token = useRef(0);
 
-  const load = useCallback(async (s: "india" | "world", p = 1) => {
+  const load = useCallback(async (s: "india" | "world", v: View_, p = 1) => {
     const mine = ++token.current;
     try {
-      const r = await api<List>(`/api/news?scope=${s}&page=${p}`);
+      const r = await api<List>(`/api/news?scope=${s}&period=${v}&page=${p}`);
       if (mine !== token.current) return;
       setItems((cur) => (p === 1 ? r.items : [...cur, ...r.items]));
       setPage(r.page);
@@ -54,18 +92,26 @@ export default function News() {
       setError("");
     } catch (e) {
       if (mine === token.current) setError((e as Error).message);
+    } finally {
+      if (mine === token.current) setListing(false);
     }
   }, []);
   useFocusEffect(
     useCallback(() => {
-      void load(scope);
-    }, [load, scope]),
+      void load(scope, view);
+    }, [load, scope, view]),
   );
 
-  function pick(s: "india" | "world") {
+  /** Choose a side or a period. The list loads again because `load` above depends on them. */
+  function pick(s: "india" | "world", v: View_) {
+    if (s === scope && v === view) return;
     setScope(s);
+    setView(v);
     setItems([]);
-    void load(s);
+    setRecent([]);
+    setPages(1);
+    setStatus("");
+    setListing(true);
   }
 
   async function getNews(period: "today" | "week") {
@@ -82,7 +128,7 @@ export default function News() {
       });
       if (failed) setError(failed);
       else setStatus(summary);
-      await load(scope);
+      await load(scope, view);
       void refresh();
     } catch (e) {
       setError((e as Error).message);
@@ -103,6 +149,8 @@ export default function News() {
     }
   }
 
+  const period = view === "week" ? "week" : "today";
+  const getLabel = period === "week" ? "Get this week’s news" : "Get today’s news";
   const groups: { day: string; list: Story[] }[] = [];
   for (const n of items) {
     const g = groups[groups.length - 1];
@@ -117,7 +165,7 @@ export default function News() {
           refreshing={refreshing}
           onRefresh={async () => {
             setRefreshing(true);
-            await load(scope);
+            await load(scope, view);
             setRefreshing(false);
           }}
         />
@@ -126,10 +174,22 @@ export default function News() {
       <PageHead title="Current Affairs" sub="News that turns into marks" />
       <Segmented
         value={scope}
-        onChange={pick}
+        onChange={(s) => pick(s, view)}
+        disabled={!!fetching}
         options={[
           { value: "india", label: "India", icon: "flag" },
           { value: "world", label: "World", icon: "globe" },
+        ]}
+      />
+
+      <Segmented
+        value={view}
+        onChange={(v) => pick(scope, v)}
+        disabled={!!fetching}
+        options={[
+          { value: "today", label: "Today" },
+          { value: "week", label: "This week" },
+          { value: "all", label: "All" },
         ]}
       />
 
@@ -138,15 +198,8 @@ export default function News() {
         <Txt size={14} color="muted">
           The AI agent reads the latest newspapers, writes study notes and makes questions. Each fetch uses one AI use, and is free if repeated soon.
         </Txt>
-        <Row>
-          <View style={{ flex: 1 }}>
-            <Button label="Today's news" busy={fetching === "today"} disabled={!!fetching} onPress={() => getNews("today")} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Button label="This week" kind="ghost" busy={fetching === "week"} disabled={!!fetching} onPress={() => getNews("week")} />
-          </View>
-        </Row>
-        {status ? <Txt size={13} color="muted">{status}</Txt> : null}
+        {fetching ? <Fetching period={fetching} step={status} /> : <Button label={getLabel} onPress={() => getNews(period)} />}
+        {status && !fetching ? <Txt size={14} color="muted">{status}</Txt> : null}
       </Card>
 
       {error ? <ErrorBox message={error} /> : null}
@@ -177,8 +230,8 @@ export default function News() {
         </View>
       ))}
 
-      {items.length === 0 && !error && !fetching && <Txt color="muted">No stories yet. Press "Today's news".</Txt>}
-      {page < pages && <Button label="Show older" kind="ghost" onPress={() => load(scope, page + 1)} />}
+      {items.length === 0 && !error && !fetching && <Txt color="muted">{listing ? "Loading stories…" : `No stories here yet. Press “${getLabel}”.`}</Txt>}
+      {page < pages && <Button label="Show older" kind="ghost" onPress={() => load(scope, view, page + 1)} />}
     </Screen>
   );
 }

@@ -223,6 +223,10 @@ Write plain text in exactly this format, with no other text before or after:
 Four to six factual lines: who, what, where, when, key numbers and names.
 Source: publisher name`;
 
+/** The first day a tab shows. "Today" goes back one day, as the newspapers of today mostly report yesterday. */
+export const firstDay = (view: "today" | "week" | "all"): string => (view === "all" ? "" : addDays(istDay(), view === "today" ? -1 : -6));
+export const newsView = (v: string | null | undefined, other: "today" | "all"): "today" | "week" | "all" => (v === "today" || v === "week" || v === "all" ? v : other);
+
 /** Last fetch time for this request, if it is recent enough that fetching again would only repeat itself. */
 export function freshFetch(scope: Scope, period: Period): string | null {
   const at = getDB().newsFetched?.[`${scope}:${period}:${istDay()}`];

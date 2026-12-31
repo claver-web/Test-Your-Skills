@@ -2,7 +2,7 @@ import Link from "next/link";
 import { scoped } from "@/lib/user";
 import { getDB } from "@/lib/db";
 import { hasApiKey } from "@/lib/ai";
-import { istDay } from "@/lib/news";
+import { firstDay, istDay, newsView } from "@/lib/news";
 import { NewsFetcher } from "@/components/news-fetcher";
 import { Pagination } from "@/components/pagination";
 import { StartQuiz } from "@/components/start-quiz";
@@ -22,10 +22,12 @@ const dayLabel = (day: string) => {
 async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const sp = await searchParams;
   const scope = sp.scope === "world" ? "world" : "india";
+  const view = newsView(sp.period, "today");
+  const from = firstDay(view);
   const page = Math.max(1, Number(sp.page) || 1);
 
   const all = (getDB().news ?? [])
-    .filter((n) => n.scope === scope)
+    .filter((n) => n.scope === scope && n.date >= from)
     .sort((a, b) => b.date.localeCompare(a.date) || b.fetchedAt.localeCompare(a.fetchedAt));
   const pages = Math.max(1, Math.ceil(all.length / PAGE_SIZE));
   const items = all.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
@@ -38,11 +40,11 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
     else groups.push({ day: n.date, list: [n] });
   }
 
-  const tab = (s: "india" | "world", label: string) => (
+  const tab = (s: typeof scope, v: typeof view, label: string, on: boolean) => (
     <Link
-      href={s === "india" ? "/current-affairs" : "/current-affairs?scope=world"}
-      aria-current={scope === s ? "page" : undefined}
-      className={cx("flex-1 rounded-full px-6 py-2 text-center text-[15px] font-semibold sm:flex-none", scope === s ? "bg-fill text-white" : "hover:bg-surface-2")}
+      href={`/current-affairs?scope=${s}&period=${v}`}
+      aria-current={on ? "page" : undefined}
+      className={cx("flex-1 rounded-full px-6 py-2 text-center text-[15px] font-semibold sm:flex-none", on ? "bg-fill text-white" : "hover:bg-surface-2")}
     >
       {label}
     </Link>
@@ -53,26 +55,31 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
       <PageHeader title="Current Affairs" subtitle="The AI agent finds the latest news, writes it up for you to read, and makes questions to practise." />
 
       <div className="mb-6 flex gap-1 rounded-full bg-surface p-1 sm:inline-flex" role="group" aria-label="News from">
-        {tab("india", "India")}
-        {tab("world", "World")}
+        {tab("india", view, "India", scope === "india")}
+        {tab("world", view, "World", scope === "world")}
+      </div>
+      <div className="mb-6 flex gap-1 rounded-full bg-surface p-1 sm:ml-3 sm:inline-flex" role="group" aria-label="Period">
+        {tab(scope, "today", "Today", view === "today")}
+        {tab(scope, "week", "This week", view === "week")}
+        {tab(scope, "all", "All", view === "all")}
       </div>
 
       {hasApiKey() ? (
-        <NewsFetcher scope={scope} />
+        <NewsFetcher scope={scope} period={view === "week" ? "week" : "today"} />
       ) : (
         <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Fetching news needs an AI key. Add GEMINI_API_KEY to .env.local and restart.</p>
       )}
 
       {all.length > 0 && (
         <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t-2 border-line pt-6">
-          <p className="text-sm text-muted">{scope === "india" ? "India" : "World"} news you have saved: {all.length}</p>
+          <p className="text-sm text-muted">{scope === "india" ? "India" : "World"} news {view === "today" ? "for today" : view === "week" ? "from this week" : "you have saved"}: {all.length}</p>
           {recentIds.length > 0 && <StartQuiz ids={recentIds} label="Practise recent news" title={`${scope === "india" ? "India" : "World"} current affairs`} variant="secondary" />}
         </div>
       )}
 
       {all.length === 0 ? (
         <p className="mt-8 text-[15px] text-muted">
-          No {scope === "india" ? "India" : "world"} news saved yet. Press <strong className="text-ink">Get today’s news</strong> and it will appear here.
+          No {scope === "india" ? "India" : "world"} news {view === "today" ? "for today" : view === "week" ? "from this week" : "saved"} yet. Press <strong className="text-ink">{view === "week" ? "Get this week’s news" : "Get today’s news"}</strong> and it will appear here.
         </p>
       ) : (
         <div className="mt-2 space-y-8">
@@ -95,7 +102,7 @@ async function CurrentAffairsPage({ searchParams }: { searchParams: Promise<Reco
               </ul>
             </section>
           ))}
-          <Pagination page={page} pages={pages} basePath="/current-affairs" params={{ scope: scope === "world" ? "world" : undefined }} />
+          <Pagination page={page} pages={pages} basePath="/current-affairs" params={{ scope, period: view }} />
         </div>
       )}
     </>

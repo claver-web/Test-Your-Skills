@@ -3,7 +3,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BODY, GRAD, HEAD, INK, bgImage, useTheme } from "@/lib/theme";
 import type { ReactElement, ReactNode } from "react";
 import { Icon, type IconName } from "./icon";
-import { Burst, Pop, Skeleton, Tappable, tap } from "./motion";
+import { Bob, Burst, Pop, Skeleton, Sweep, tap, Tappable, useSeconds } from "./motion";
+import { pieces } from "@/lib/rich-text";
 
 export const ART = {
   hero: require("../../assets/art/hero.webp"),
@@ -72,6 +73,20 @@ export function Txt({ size = 15, weight = "400", color = "text", read, style, ..
   return <Text {...rest} style={[{ fontSize: size, fontWeight: weight === "800" ? "700" : weight, color: t[color], fontFamily: head ? HEAD : BODY, lineHeight: Math.round(size * (head ? 1.32 : read ? 1.5 : 1.42)) }, style]} />;
 }
 
+/** A question with its underlined words and blanks showing. Goes inside a Txt. */
+export function QuestionText({ text }: { text: string }) {
+  const t = useTheme();
+  return pieces(text).map((p, i) =>
+    p.kind === "text" ? (
+      p.text
+    ) : (
+      <Text key={i} accessibilityLabel={p.kind === "blank" ? "blank" : undefined} style={p.kind === "mark" ? { textDecorationLine: "underline", textDecorationColor: t.brand } : { color: t.brand }}>
+        {p.kind === "blank" ? ` ${p.text} ` : p.text}
+      </Text>
+    ),
+  );
+}
+
 export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useTheme();
   return <View style={[{ backgroundColor: t.surface, borderRadius: 24, borderWidth: 1, borderColor: t.border, padding: 18, gap: 8 }, bgImage(GRAD.card), style]}>{children}</View>;
@@ -120,7 +135,7 @@ export function Pill({ label, icon, tone = "blue" }: { label: string; icon?: Ico
 }
 
 /** Two or more choices in one bar; the chosen one is filled. */
-export function Segmented<T extends string>({ options, value, onChange }: { options: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ options, value, onChange, disabled }: { disabled?: boolean; options: { value: T; label: string; icon?: IconName }[]; value: T; onChange: (v: T) => void }) {
   const t = useTheme();
   return (
     <View accessibilityRole="radiogroup" style={{ flexDirection: "row", borderRadius: 18, borderWidth: 1, borderColor: t.border, backgroundColor: t.bg, padding: 3 }}>
@@ -128,7 +143,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
         const on = o.value === value;
         return (
           <View key={o.value} style={{ flex: 1 }}>
-            <Tappable accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={o.label} onPress={() => (tap(), onChange(o.value))} style={[{ minHeight: 48, borderRadius: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 8 }, on && { backgroundColor: t.fill }, on && bgImage(GRAD.button)]}>
+            <Tappable accessibilityRole="radio" accessibilityState={{ checked: on, disabled }} disabled={disabled} accessibilityLabel={o.label} onPress={() => (tap(), onChange(o.value))} style={[{ minHeight: 48, borderRadius: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, paddingHorizontal: 8 }, on && { backgroundColor: t.fill }, on && bgImage(GRAD.button)]}>
               {o.icon ? <Icon name={o.icon} size={22} color={on ? "#ffffff" : t.muted} /> : null}
               <Txt size={16} weight="600" color={on ? "text" : "muted"}>
                 {o.label}
@@ -249,18 +264,23 @@ export function Wrap({ children }: { children: ReactNode }) {
 }
 
 /** A calm placeholder shaped like a page, shown while the first data loads. */
-export function Loading({ label }: { label?: string }) {
+export function Loading({ label = "Getting things ready…" }: { label?: string }) {
   const insets = useSafeAreaInsets();
+  const waited = useSeconds();
+  const line = waited < 5 ? label : waited < 15 ? "Still loading. The first start can take a little longer…" : "This is slower than usual. Please check your internet connection.";
   return (
-    <View style={{ flex: 1 }} accessibilityLabel={label ?? "Loading"} accessibilityRole="progressbar">
+    <View style={{ flex: 1 }} accessibilityLabel={line} accessibilityRole="progressbar" accessibilityLiveRegion="polite">
       <Backdrop />
-      <View style={{ padding: 16, paddingTop: insets.top + 28, gap: 16 }}>
-        <Image source={ART.trophy} style={{ width: 84, height: 73, alignSelf: "center" }} resizeMode="contain" />
-        {label ? (
-          <Txt color="muted" style={{ textAlign: "center" }}>
-            {label}
-          </Txt>
-        ) : null}
+      <View style={{ padding: 16, paddingTop: insets.top + 36, gap: 16 }}>
+        <Bob style={{ alignSelf: "center" }}>
+          <Image source={ART.trophy} style={{ width: 84, height: 73 }} resizeMode="contain" />
+        </Bob>
+        <Txt color="muted" style={{ textAlign: "center" }}>
+          {line}
+        </Txt>
+        <View style={{ alignSelf: "center", width: 160 }}>
+          <Sweep height={6} />
+        </View>
         <Skeleton height={130} radius={24} style={{ marginTop: 8 }} />
         <Skeleton height={110} radius={24} />
         <Skeleton height={110} radius={24} />

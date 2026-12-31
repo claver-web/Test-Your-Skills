@@ -3,7 +3,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GRAD, bgImage, useTheme } from "@/lib/theme";
 import { Icon } from "./icon";
 import { Meter, Tappable, tap } from "./motion";
-import { ART, Bubble, Card, Pill, Row, Txt, type BubbleState } from "./ui";
+import { ART, Bubble, Card, Pill, QuestionText, Row, Txt, type BubbleState } from "./ui";
 
 export function BackButton({ onPress, label, exit }: { onPress: () => void; label: string; exit?: boolean }) {
   const t = useTheme();
@@ -60,7 +60,7 @@ export function QuestionCard({ n, total, tag, text, note }: { n: number; total: 
         <Pill icon="book" tone="violet" label={tag} />
       </Row>
       <Txt size={21} read weight="600">
-        {text}
+        <QuestionText text={text} />
       </Txt>
       {note ? (
         <Txt size={13} color="muted">

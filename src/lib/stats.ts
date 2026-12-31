@@ -1,6 +1,7 @@
 import { marksAt, totalMarks } from "./marks";
 import type { DB } from "./types";
 import { visibleQuestions } from "./db";
+import { unloadedQuestions } from "./scope";
 
 export interface Bucket {
   key: string;
@@ -156,7 +157,7 @@ export function computeStats(db: DB): Stats {
     });
 
   return {
-    totalQuestions: visibleQuestions(db).length,
+    totalQuestions: visibleQuestions(db).length + unloadedQuestions(),
     attempted,
     correct,
     skipped,
@@ -171,7 +172,7 @@ export function computeStats(db: DB): Stats {
     byYear: collect("year").sort((a, b) => Number(b.key) - Number(a.key)),
     daily,
     weakTopics,
-    unattempted: visibleQuestions(db).filter((q) => !attemptedIds.has(q.id)).length,
+    unattempted: visibleQuestions(db).filter((q) => !attemptedIds.has(q.id)).length + unloadedQuestions(),
     wrongQuestionIds: [...latest.entries()].filter(([, ok]) => !ok).map(([id]) => id),
     recentSessions,
   };

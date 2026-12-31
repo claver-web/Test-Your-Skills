@@ -5,7 +5,7 @@ import { Image, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Burst, CountUp, Reveal, Shake, Tappable, tap } from "@/components/motion";
 import { OptionRow, QuestionCard, QuestionTop, Tip } from "@/components/question";
-import { ART, Backdrop, Bubble, Button, Card, ErrorBox, Loading, Row, Txt } from "@/components/ui";
+import { ART, Backdrop, Bubble, Button, Card, ErrorBox, Loading, QuestionText, Row, Txt } from "@/components/ui";
 import { api } from "@/lib/api";
 import { GRAD, bgImage, useTheme } from "@/lib/theme";
 
@@ -217,14 +217,14 @@ function SessionScreen() {
       </ScrollView>
 
       <View style={{ padding: 16, paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: "#07153a", borderTopWidth: 1, borderTopColor: "#1a2f66", flexDirection: "row", gap: 12 }}>
-        <View style={{ flex: 1 }}>
+        <View style={{ flexShrink: 0 }}>
           <Button label="Back" lead="back" kind="ghost" disabled={idx === 0} onPress={() => go(idx - 1)} />
         </View>
-        <View style={{ flex: 2 }}>
+        <View style={{ flex: 1 }}>
           {last ? (
-            <Button label={test ? "Submit test" : "Finish"} busy={finishing} disabled={!test && !reveal && picked === undefined && answered === 0} onPress={() => void finish()} />
+            <Button label={test ? "Submit test" : "Finish"} busy={finishing} disabled={saving} onPress={() => void finish()} />
           ) : (
-            <Button label={test && picked === undefined ? "Skip" : "Next"} icon="next" onPress={() => go(idx + 1)} disabled={!test && !reveal} />
+            <Button label={picked === undefined ? "Skip" : "Next"} icon="next" onPress={() => go(idx + 1)} disabled={saving} />
           )}
         </View>
       </View>
@@ -306,7 +306,7 @@ function Result({ view, onDone }: { view: View_; onDone: () => void }) {
               <Row style={{ alignItems: "flex-start" }}>
                 <Bubble letter={String(n + 1)} state={sel === null ? undefined : ok ? "right" : "wrong"} />
                 <Txt read size={17} style={{ flex: 1, alignSelf: "center" }} numberOfLines={shown ? undefined : 2}>
-                  {q.text}
+                  <QuestionText text={q.text} />
                 </Txt>
               </Row>
               {shown && q.reveal && (

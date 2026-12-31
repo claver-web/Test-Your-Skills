@@ -1,5 +1,5 @@
 import { authed } from "@/lib/user";
-import { filterQuestions, getDB, getFacets, parseFilters } from "@/lib/db";
+import { filterQuestions, getDB, parseFilters, practiceFacets } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +18,7 @@ async function GETHandler(req: Request) {
     page,
     pageSize,
     items,
-    ...(sp.get("facets") === "1" ? { facets: getFacets(db) } : {}),
+    ...(sp.get("facets") === "1" ? { facets: practiceFacets(db) } : {}),
   });
 }
 

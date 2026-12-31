@@ -103,6 +103,53 @@ export function Skeleton({ height = 16, width = "100%", radius = 8, style }: { h
   return <Animated.View style={[{ height, width, borderRadius: radius, backgroundColor: t.surface2, opacity: v }, style]} />;
 }
 
+/** Bobs its content gently up and down for as long as it is shown. */
+export function Bob({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const v = useRef(new Animated.Value(0)).current;
+  const reduce = useReduceMotion();
+  useEffect(() => {
+    if (reduce) return;
+    const ease = Easing.inOut(Easing.quad);
+    const loop = Animated.loop(Animated.sequence([Animated.timing(v, { toValue: 1, duration: 700, easing: ease, useNativeDriver: true }), Animated.timing(v, { toValue: 0, duration: 700, easing: ease, useNativeDriver: true })]));
+    loop.start();
+    return () => {
+      loop.stop();
+      v.setValue(0);
+    };
+  }, [v, reduce]);
+  return <Animated.View style={[{ transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -10] }) }] }, style]}>{children}</Animated.View>;
+}
+
+/** A light that sweeps along a bar while work goes on and nobody can say how much is left. */
+export function Sweep({ height = 8 }: { height?: number }) {
+  const t = useTheme();
+  const v = useRef(new Animated.Value(0)).current;
+  const [width, setWidth] = useState(0);
+  const reduce = useReduceMotion();
+  useEffect(() => {
+    if (reduce || !width) return;
+    const loop = Animated.loop(Animated.timing(v, { toValue: 1, duration: 1400, easing: Easing.inOut(Easing.quad), useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [v, reduce, width]);
+  return (
+    <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height, borderRadius: height / 2, backgroundColor: t.surface2, overflow: "hidden" }}>
+      <Animated.View style={{ height, width: "40%", borderRadius: height / 2, backgroundColor: t.brand, transform: [{ translateX: reduce ? 0 : v.interpolate({ inputRange: [0, 1], outputRange: [-0.4 * width, width] }) }] }} />
+    </View>
+  );
+}
+
+/** Whole seconds since this first showed. */
+export function useSeconds(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const id = setInterval(() => setN(Math.floor((Date.now() - start) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return n;
+}
+
 /** A bar whose fill glides to its new value. */
 export function Meter({ value, color, height = 8, track }: { value: number; color: string; height?: number; track?: string }) {
   const t = useTheme();
@@ -134,8 +181,8 @@ export function CountUp({ to, render }: { to: number; render: (n: number) => Rea
   return <>{render(n)}</>;
 }
 
-/** Three dots that bob while Guru is thinking. */
-export function TypingDots() {
+/** Three dots that bob while something is being worked on. */
+export function TypingDots({ label = "Guru is thinking" }: { label?: string }) {
   const t = useTheme();
   const vals = useRef([0, 1, 2].map(() => new Animated.Value(0))).current;
   const reduce = useReduceMotion();
@@ -148,7 +195,7 @@ export function TypingDots() {
     return () => loops.forEach((l) => l.stop());
   }, [vals, reduce]);
   return (
-    <View style={{ flexDirection: "row", gap: 5, paddingVertical: 6 }} accessibilityLabel="Guru is thinking">
+    <View style={{ flexDirection: "row", gap: 5, paddingVertical: 6 }} accessibilityLabel={label}>
       {vals.map((v, i) => (
         <Animated.View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.muted, opacity: v.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }), transform: [{ translateY: v.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] }} />
       ))}

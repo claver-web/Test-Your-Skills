@@ -38,12 +38,12 @@ export function mutate<T>(fn: (db: DB) => T): T {
   return result;
 }
 
-export function hydrateUserDB(userId: string, value: DB | null | undefined, revision: number, exists: boolean): void {
+export function hydrateUserDB(userId: string, value: DB | null | undefined, revision: number, exists: boolean, bank?: readonly Question[]): void {
   const parsed = value ?? empty();
   setCurrentUserDB(userId, {
     ...empty(),
     ...parsed,
-    questions: withCatalog(parsed.questions ?? []),
+    questions: withCatalog(parsed.questions ?? [], bank),
     documents: (parsed.documents ?? []).filter((d) => !d.community),
     learn: { ...emptyLearn(), ...(parsed.learn ?? {}) },
     settings: { ...empty().settings, ...(parsed.settings ?? {}) },
@@ -152,6 +152,14 @@ export function getFacets(db: DB, within?: QuestionFilters): Facets {
     difficulties: count(qs.map((q) => q.difficulty)),
     total: qs.length,
   };
+}
+
+/** The subject list for Practice. Reasoning is always there, because the app can make those questions itself. */
+export function practiceFacets(db: DB): Facets {
+  const f = getFacets(db);
+  const subjects = f.subjects.filter((s) => s.value !== "Reasoning");
+  const count = Math.max(200, f.subjects.find((s) => s.value === "Reasoning")?.count ?? 0);
+  return { ...f, subjects: [...subjects, { value: "Reasoning", count }].sort((a, b) => b.count - a.count) };
 }
 
 /** Insert questions, skipping duplicates. Returns counts. */

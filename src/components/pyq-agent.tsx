@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { readNdjson } from "@/lib/ndjson";
 import { SUBJECTS } from "@/lib/taxonomy";
+import { QuestionText } from "./question-text";
 import { Badge, Card, button, cx } from "./ui";
 
 interface WebQ {
@@ -216,7 +217,7 @@ export function PyqAgent({ hasKey }: { hasKey: boolean }) {
                           <Badge>{q.topic}</Badge>
                           <span className="text-xs text-muted">{q.sourceName}</span>
                         </div>
-                        <p className="whitespace-pre-line text-sm font-medium">{q.text}</p>
+                        <p className="whitespace-pre-line text-sm font-medium"><QuestionText text={q.text} /></p>
                         <button className="mt-1 text-xs text-brand underline" onClick={() => setOpen(open === i ? null : i)}>
                           {open === i ? "Hide details" : "Show options & answer"}
                         </button>

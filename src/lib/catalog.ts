@@ -73,14 +73,36 @@ export async function loadCatalog(revision: number): Promise<void> {
   }
 }
 
+/** True when this server already holds the bank as it was at `revision`. */
+export const catalogReady = (revision: number): boolean => cache.revision >= revision;
+
+/** Just these bank questions, straight from the database, and how many other visible ones there are. */
+export async function catalogSample(ids: string[], own: Question[], everySource: boolean): Promise<{ found: Question[]; rest: number }> {
+  const { mcq } = requireDatabase();
+  const notOwn = { hash: { notIn: own.map((q) => q.hash) } };
+  const [rows, rest] = await Promise.all([
+    ids.length ? mcq.findMany({ where: { id: { in: ids }, hidden: false }, include }) : [],
+    mcq.count({
+      where: {
+        hidden: false,
+        id: { notIn: [...ids, ...own.map((q) => q.id)] },
+        ...notOwn,
+        // The same rule as visibleQuestions() in db.ts.
+        ...(everySource ? {} : { OR: [{ source: "pdf" }, { ownerName: { gt: "" } }] }),
+      },
+    }),
+  ]);
+  return { found: rows.map(toQuestion), rest };
+}
+
 export const catalogQuestions = (): readonly Question[] => cache.list;
 
 /** An account's own questions together with the bank, without repeating ones it already has. */
-export function withCatalog(stored: Question[]): Question[] {
+export function withCatalog(stored: Question[], bank: readonly Question[] = cache.list): Question[] {
   const own = withoutCatalog(stored);
   const ids = new Set(own.map((q) => q.id));
   const hashes = new Set(own.map((q) => q.hash));
-  return [...own, ...cache.list.filter((q) => !ids.has(q.id) && !hashes.has(q.hash))];
+  return [...own, ...bank.filter((q) => !ids.has(q.id) && !hashes.has(q.hash))];
 }
 export const withoutCatalog = (all: Question[]): Question[] => all.filter((q) => !isCatalogDoc(q.docId));
 

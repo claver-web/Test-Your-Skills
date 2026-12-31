@@ -3,17 +3,44 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { readNdjson } from "@/lib/ndjson";
+import { Icon } from "./icon";
+import { useSeconds } from "./loading-line";
 import { button } from "./ui";
 
-/** One button that asks the agent for the latest news of the chosen side (India or World). */
-export function NewsFetcher({ scope }: { scope: "india" | "world" }) {
+/** Shown while the AI works, which takes about a minute. `step` is what the server says it is doing right now. */
+function Fetching({ period, step }: { period: "today" | "week"; step: string }) {
+  const s = useSeconds();
+  return (
+    <div className="max-w-xl rounded-2xl bg-brand-soft p-5">
+      <div className="flex items-center gap-4">
+        <span className="bob text-hi">
+          <Icon name="news" size={36} />
+        </span>
+        <div>
+          <p className="text-lg font-bold">AI is fetching {period === "today" ? "today’s" : "this week’s"} news</p>
+          <p className="text-sm text-muted">{s < 90 ? "Please wait. This usually takes about a minute." : "Taking longer than usual. Please wait a little more."}</p>
+        </div>
+      </div>
+      <div className="sweep mt-4" aria-hidden />
+      <div className="mt-3 flex justify-between gap-4 text-sm">
+        <span role="status">{step}</span>
+        <span className="tabular-nums text-muted" aria-hidden>
+          {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/** One button that asks the agent for the news of the chosen side (India or World) and period. */
+export function NewsFetcher({ scope, period }: { scope: "india" | "world"; period: "today" | "week" }) {
   const router = useRouter();
   const [busy, setBusy] = useState<"today" | "week" | null>(null);
   const [status, setStatus] = useState("");
   const [result, setResult] = useState("");
   const [error, setError] = useState("");
 
-  async function run(period: "today" | "week") {
+  async function run() {
     setBusy(period);
     setError("");
     setResult("");
@@ -46,18 +73,12 @@ export function NewsFetcher({ scope }: { scope: "india" | "world" }) {
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-        <button className={button("primary", "px-6 py-2.5")} disabled={!!busy} onClick={() => run("today")}>
-          {busy === "today" ? "Getting the news…" : "Get today’s news"}
+      {busy ? (
+        <Fetching period={busy} step={status} />
+      ) : (
+        <button className={button("primary", "px-6 py-2.5")} onClick={run}>
+          {period === "today" ? "Get today’s news" : "Get this week’s news"}
         </button>
-        <button className="text-sm font-semibold text-brand hover:underline disabled:opacity-50" disabled={!!busy} onClick={() => run("week")}>
-          {busy === "week" ? "Getting the week…" : "Get this week’s news"}
-        </button>
-      </div>
-      {busy && (
-        <p className="mt-3 text-sm text-muted" role="status" aria-live="polite">
-          {status} This takes about a minute.
-        </p>
       )}
       {result && (
         <p className="mt-3 text-sm font-semibold text-good" role="status">

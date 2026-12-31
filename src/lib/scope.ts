@@ -14,6 +14,8 @@ interface RequestScope {
   dbGeneration: number;
   dbRevision: number;
   dbExists: boolean;
+  /** Visible bank questions that were counted but not loaded (see initializeQuick). */
+  unloaded?: number;
   /** Questions to add to or take out of the shared bank when the request ends. */
   catalog: CatalogChanges;
   appStates: Map<string, { value: unknown; revision: number; exists: boolean; dirty: boolean }>;
@@ -39,6 +41,12 @@ export function setCurrentUserDB(userId: string, db: DB, revision: number, exist
   scope.dbRevision = revision;
   scope.dbExists = exists;
 }
+
+export const setUnloadedQuestions = (n: number): void => {
+  const scope = als.getStore();
+  if (scope) scope.unloaded = n;
+};
+export const unloadedQuestions = (): number => als.getStore()?.unloaded ?? 0;
 
 export function pendingCatalog(): CatalogChanges {
   const scope = als.getStore();

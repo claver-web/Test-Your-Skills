@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SessionView } from "@/lib/session-view";
 import { Bubble, Marks } from "./bubble";
+import { QuestionText } from "./question-text";
 import { button, cx } from "./ui";
 
 /** Drop the number the question had in its original paper. */
@@ -159,7 +160,7 @@ export function ExamRoom({ view }: { view: SessionView }) {
           <p className="text-muted">
             {here.name}, question {here.n} of {here.count}. {q.topic}
           </p>
-          <p className="read mt-3 whitespace-pre-line text-2xl font-semibold leading-snug">{stem(q.text)}</p>
+          <p className="read mt-3 whitespace-pre-line text-2xl font-semibold leading-snug"><QuestionText text={stem(q.text)} /></p>
           <ul key={q.id} className="mt-6 space-y-3" role="radiogroup" aria-label="Options">
             {q.options.map((o, i) => (
               <li key={i}>

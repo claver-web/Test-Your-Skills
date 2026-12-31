@@ -1,3 +1,5 @@
+import type { Question } from "./types";
+
 /**
  * Reasoning questions made by rule, in the style SSC, Railway and Bank papers use. The answer is worked out by the
  * same rule that sets the question, so it is always right. No AI is involved.
@@ -121,3 +123,9 @@ export function makeReasoning(n: number): MadeQuestion[] {
   }
   return mix(out);
 }
+
+const MADE = "Practice question made by the app";
+/** The same questions, ready to save to an account. */
+export const reasoningQuestions = (n: number): Omit<Question, "id" | "hash" | "createdAt">[] =>
+  makeReasoning(n).map((q) => ({ ...q, subject: "Reasoning", difficulty: "intermediate", exam: null, year: null, source: "ai", docId: null, sourceName: MADE, sourceUrl: null, answerFromSource: true }));
+export const isMadeReasoning = (q: Question): boolean => q.subject === "Reasoning" && q.source === "ai" && q.sourceName === MADE;

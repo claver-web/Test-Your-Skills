@@ -6,6 +6,7 @@ import { heuristicExtract } from "./heuristic";
 import { ExtractionSchema, type ExtractedQuestion } from "./extract-types";
 import { EXAMS, SUBJECTS } from "./taxonomy";
 import type { Question } from "./types";
+import { blankMissing } from "./rich-text";
 
 export interface Hints {
   exam?: string;
@@ -30,6 +31,8 @@ Your job: extract every multiple-choice question from the supplied study materia
 
 Rules:
 - Copy each question and its options faithfully. Only repair obvious PDF/OCR damage (broken words, stray hyphens, odd spacing). Keep the original language (English or Hindi).
+- Underlined, bold or italic words matter when a question refers to them ("the underlined word", "the word in bold", "Select the synonym of the given word" above a full sentence). Put two underscores on each side of exactly those words: "He started with the __bear__ minimum." If the formatting was lost, work out from the options and answer which words were meant; if you cannot tell, skip the question.
+- Show every blank in a fill-in-the-blank question as six underscores: "She ______ to school." If the blank was lost, put it back where the answer fits; if you cannot tell where, skip the question.
 - Remove option labels such as "A.", "(b)", "3)" from the option strings. Keep options in their original order.
 - Keep statement-based, assertion-reason, "which of the above is correct" and matching-type questions COMPLETE: include the numbered statements/lists inside the question text, using line breaks.
 - Skip anything that is not a multiple-choice question, any question that depends on a figure or image you cannot see, and any question that is cut off or incomplete at the edge of the text.
@@ -327,6 +330,7 @@ export function normalizeExtracted(
     const options = r.options.map((o) => o.trim()).filter(Boolean);
     const text = r.question.trim();
     if (!text || options.length < 2 || options.length > 6) return;
+    if (blankMissing(text)) return;
     if (!Number.isInteger(r.answer_index) || r.answer_index < 0 || r.answer_index >= options.length) return;
     const subject = (SUBJECTS as readonly string[]).includes(r.subject) ? r.subject : hints.subject && (SUBJECTS as readonly string[]).includes(hints.subject) ? hints.subject : "Other";
     const year = r.year >= 1980 && r.year <= currentYear + 1 ? r.year : hints.year && hints.year >= 1980 ? hints.year : null;

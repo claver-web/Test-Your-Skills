@@ -41,7 +41,7 @@ async function Dashboard() {
     <>
       {/* eslint-disable @next/next/no-img-element */}
       <header className="relative -mx-4 -mt-6 min-h-60 overflow-hidden px-4 pt-5 sm:-mx-6 sm:px-6 md:-mt-10 md:min-h-72 md:pt-12 lg:mx-0 lg:px-0">
-        <img src="/art/hero.webp" alt="" width={744} height={493} className="pointer-events-none absolute bottom-0 right-0 -z-10 h-44 w-auto md:h-64 lg:[mask-image:linear-gradient(to_right,black_85%,transparent)]" />
+        <img src="/art/hero.webp" alt="" fetchPriority="high" width={744} height={493} className="pointer-events-none absolute bottom-0 right-0 -z-10 h-44 w-auto md:h-64 lg:[mask-image:linear-gradient(to_right,black_85%,transparent)]" />
         <div className="md:hidden">
           <Logo />
         </div>
@@ -124,4 +124,4 @@ async function Dashboard() {
   );
 }
 
-export default scoped(Dashboard);
+export default scoped(Dashboard, { quick: true });

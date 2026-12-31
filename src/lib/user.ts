@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
 import { auth } from "@/auth";
 import { getAccount, isAdmin, upsertAccount, type Account } from "./accounts";
 import { friendlyError } from "./ai";
@@ -11,8 +11,8 @@ import { runAs } from "./scope";
 import { syncShared } from "./shared";
 import { initializePersistence, flushPersistence } from "./persistence";
 
-/** The signed-in account, or null. */
-export async function currentUser(): Promise<Account | null> {
+/** The signed-in account, or null. A page asks several times while it renders; the database is asked once. */
+export const currentUser = cache(async (): Promise<Account | null> => {
   // The mobile app sends a bearer token instead of a cookie.
   const bearer = (await headers()).get("authorization");
   if (bearer?.startsWith("Bearer ")) {
@@ -29,10 +29,15 @@ export async function currentUser(): Promise<Account | null> {
   const id = session?.user?.id;
   if (!id) return null;
   return getAccount(id);
+});
+
+interface ScopeOptions {
+  /** For read-only pages that show figures and never a list of questions. See initializePersistence. */
+  quick?: boolean;
 }
 
 /** Wrap a route handler so it only runs for a signed-in user, with that user's data in scope. */
-export function authed<C = unknown>(handler: (req: Request, ctx: C) => Promise<Response> | Response) {
+export function authed<C = unknown>(handler: (req: Request, ctx: C) => Promise<Response> | Response, { quick }: ScopeOptions = {}) {
   return async (req: Request, ctx: C): Promise<Response> => {
     let user: Account | null;
     try {
@@ -46,8 +51,8 @@ export function authed<C = unknown>(handler: (req: Request, ctx: C) => Promise<R
     if (!user) return Response.json({ error: "Sign in to continue." }, { status: 401 });
     try {
       return await runAs(user.id, async () => {
-        await initializePersistence(user.id);
-        syncShared();
+        await initializePersistence(user.id, { quick });
+        if (!quick) syncShared(); // needs the whole bank
         try {
           return await handler(req, ctx);
         } finally {
@@ -62,13 +67,13 @@ export function authed<C = unknown>(handler: (req: Request, ctx: C) => Promise<R
 }
 
 /** Wrap a page so it redirects to /signin when signed out and reads the signed-in user's data when signed in. */
-export function scoped<P = unknown>(render: (props: P, user: Account) => ReactNode | Promise<ReactNode>) {
+export function scoped<P = unknown>(render: (props: P, user: Account) => ReactNode | Promise<ReactNode>, { quick }: ScopeOptions = {}) {
   return async function ScopedPage(props: P) {
     const user = await currentUser();
     if (!user) redirect("/signin");
     return runAs(user.id, async () => {
-      await initializePersistence(user.id);
-      syncShared();
+      await initializePersistence(user.id, { quick });
+      if (!quick) syncShared(); // needs the whole bank
       try {
         return await render(props, user);
       } finally {

@@ -1,7 +1,7 @@
 import { scoped } from "@/lib/user";
 import { PracticeSetup } from "@/components/practice-setup";
 import { Empty, PageHeader } from "@/components/ui";
-import { getDB, getFacets, visibleQuestions } from "@/lib/db";
+import { getDB, practiceFacets, visibleQuestions } from "@/lib/db";
 import { computeStats } from "@/lib/stats";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ async function PracticePage({ searchParams }: { searchParams: Promise<Record<str
       {visibleQuestions(db).length === 0 ? (
         <Empty title="No questions yet" body="Upload a PDF or spreadsheet to add the first MCQs to the shared question bank." href="/upload" cta="Upload PDF" />
       ) : (
-        <PracticeSetup facets={getFacets(db)} initial={initial} wrongCount={stats.wrongQuestionIds.length} weakTopics={stats.weakTopics.length} />
+        <PracticeSetup facets={practiceFacets(db)} initial={initial} wrongCount={stats.wrongQuestionIds.length} weakTopics={stats.weakTopics.length} />
       )}
     </>
   );

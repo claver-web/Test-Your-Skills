@@ -8,4 +8,4 @@ async function GETHandler() {
   return Response.json(computeStats(getDB()));
 }
 
-export const GET = authed(GETHandler);
+export const GET = authed(GETHandler, { quick: true });

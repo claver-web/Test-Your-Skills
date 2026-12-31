@@ -5,6 +5,7 @@ import { QuestionList } from "./question-list";
 import { QuestionMeta, type CardQuestion } from "./question-card";
 import { Bubble } from "./bubble";
 import { useGuru } from "./guru";
+import { QuestionText } from "./question-text";
 import { button, cx } from "./ui";
 
 const L = (i: number) => String.fromCharCode(65 + i);
@@ -103,7 +104,7 @@ function Flashcards({ items, large }: { items: CardQuestion[]; large: boolean })
         <QuestionMeta q={q} />
         {!flip ? (
           <div className="mt-5">
-            <p className={cx("read whitespace-pre-line font-medium", large ? "text-2xl" : "text-xl")}>{q.text}</p>
+            <p className={cx("read whitespace-pre-line font-medium", large ? "text-2xl" : "text-xl")}><QuestionText text={q.text} /></p>
             <ul className={cx("mt-5 space-y-2", large ? "text-lg" : "text-base")}>
               {q.options.map((o, k) => (
                 <li key={k} className="flex gap-3">

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Bubble } from "./bubble";
 import { useGuru } from "./guru";
+import { QuestionText } from "./question-text";
 import { Badge, cx, difficultyTone } from "./ui";
 
 export interface CardQuestion {
@@ -120,7 +121,7 @@ export function QuestionCard({
 
       <h3 className={cx("read whitespace-pre-line !font-sans font-semibold", large ? "text-2xl" : "text-xl")}>
         {index !== undefined && <span className="mr-2 text-muted">{index}.</span>}
-        {q.text}
+        <QuestionText text={q.text} />
       </h3>
 
       <ul className="mt-4 space-y-2.5" data-fresh={picked !== null || undefined}>

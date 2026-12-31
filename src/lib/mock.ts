@@ -1,7 +1,7 @@
 import { addPrivate, getDB, questionHash, visibleQuestions } from "./db";
 import { EXAMS, getExam, SIZES, type Exam, type Paper, type Section, type Size } from "./exams";
 import OFFICIAL_QUESTIONS from "@/data/official-questions.json";
-import { makeReasoning } from "./reasoning";
+import { reasoningQuestions } from "./reasoning";
 import { newSession, shuffle } from "./sessions";
 import { readLabel } from "./source-label";
 import type { Question, Session } from "./types";
@@ -158,6 +158,3 @@ export function startMock(examId: string, stageId: string, paperId: string, size
     at: 0,
   });
 }
-
-const reasoningQuestions = (n: number): Omit<Question, "id" | "hash" | "createdAt">[] =>
-  makeReasoning(n).map((q) => ({ ...q, subject: "Reasoning", difficulty: "intermediate", exam: null, year: null, source: "ai", docId: null, sourceName: "Practice question made by the app", sourceUrl: null, answerFromSource: true }));

@@ -7,6 +7,7 @@ import type { SessionView } from "@/lib/session-view";
 import { Bubble, Burst, Marks } from "./bubble";
 import { useGuru } from "./guru";
 import { QuestionMeta } from "./question-card";
+import { QuestionText } from "./question-text";
 import { Badge, Card, Stat, button, cx, fmtTime } from "./ui";
 
 type Q = SessionView["questions"][number];
@@ -219,7 +220,7 @@ function Live({ view }: { view: SessionView }) {
           </div>
           {!isTest && <QuestionMeta q={q} />}
 
-          <p className="read mt-4 whitespace-pre-line text-2xl font-semibold leading-snug">{q.text}</p>
+          <p className="read mt-4 whitespace-pre-line text-2xl font-semibold leading-snug"><QuestionText text={q.text} /></p>
 
           <ul className="mt-6 space-y-3" role="radiogroup" aria-label="Options" data-fresh={fresh === q.id || undefined}>
             {q.options.map((o, i) => {
@@ -276,7 +277,7 @@ function Live({ view }: { view: SessionView }) {
             )}
             {idx < questions.length - 1 ? (
               <button className={button("primary")} onClick={() => goto(idx + 1)}>
-                {isTest ? (sel != null ? "Save and next" : "Skip") : "Next"}
+                {sel == null ? "Skip" : isTest ? "Save and next" : "Next"}
               </button>
             ) : (
               <button className={button("primary")} onClick={() => setConfirmEnd(true)}>
@@ -508,7 +509,7 @@ function Review({ view }: { view: SessionView }) {
             </div>
             <p className="read whitespace-pre-line text-lg font-semibold">
               <span className="mr-2 text-muted">{i + 1}.</span>
-              {q.text}
+              <QuestionText text={q.text} />
             </p>
             <ul className="mt-3 space-y-1.5">
               {q.options.map((o, k) => {
