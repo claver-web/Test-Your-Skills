@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { scoped } from "@/lib/user";
 import { getDB } from "@/lib/db";
+import { SaveStory } from "@/components/news-actions";
 import { StartQuiz } from "@/components/start-quiz";
 import { Badge, fmtDate } from "@/components/ui";
 
@@ -62,6 +63,7 @@ async function StoryPage({ params }: { params: Promise<{ id: string }> }) {
 
       <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-6">
         {ids.length > 0 ? <StartQuiz ids={ids} label={`Practise ${ids.length} questions`} title={n.title.slice(0, 100)} /> : <p className="text-sm text-muted">No questions were made for this story.</p>}
+        <SaveStory id={n.id} saved={!!db.savedNews?.includes(n.id)} label />
       </div>
 
       {n.sources.length > 0 && (

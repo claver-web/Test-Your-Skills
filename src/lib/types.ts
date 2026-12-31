@@ -122,6 +122,8 @@ export interface DB {
   news?: NewsItem[];
   /** When each news fetch last ran (key = scope:period:day), so a repeat press does not spend another AI use. */
   newsFetched?: Record<string, string>;
+  /** Ids of the stories this account saved to read again. */
+  savedNews?: string[];
 }
 
 export interface Settings {

@@ -39,6 +39,12 @@ const ICONS = {
   send: { ios: "paperplane", android: "send" },
   globe: { ios: "globe", android: "public" },
   flag: { ios: "flag", android: "flag" },
+  bookmark: { ios: "bookmark", android: "bookmark_add" },
+  bookmarkOn: { ios: "bookmark.fill", android: "bookmark_added" },
+  history: { ios: "clock.arrow.circlepath", android: "history" },
+  check: { ios: "checkmark", android: "check" },
+  play: { ios: "play", android: "play_arrow" },
+  quiz: { ios: "questionmark.bubble", android: "quiz" },
 } satisfies Record<string, Pair>;
 export type IconName = keyof typeof ICONS;
 

@@ -12,6 +12,9 @@ export const ART = {
   target: require("../../assets/art/target.webp"),
   trophy: require("../../assets/art/trophy.webp"),
   rocket: require("../../assets/art/rocket.webp"),
+  newspaper: require("../../assets/art/newspaper.webp"),
+  parliament: require("../../assets/art/parliament.webp"),
+  laurel: require("../../assets/art/laurel.webp"),
 };
 
 /** The navy page background with soft blue waves. */

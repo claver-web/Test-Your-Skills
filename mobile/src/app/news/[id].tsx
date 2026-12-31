@@ -17,6 +17,7 @@ interface Item {
   whyItMatters: string;
   sources: { title: string; url: string }[];
   questionIds: string[];
+  saved?: boolean;
 }
 
 function Story() {
@@ -42,6 +43,16 @@ function Story() {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function save() {
+    const saved = !n!.saved;
+    setN({ ...n!, saved });
+    try {
+      await api(`/api/news/${id}`, { body: { saved } });
+    } catch {
+      setN({ ...n!, saved: !saved });
     }
   }
 
@@ -91,6 +102,7 @@ function Story() {
         </Card>
       ) : null}
 
+      <Button label={n.saved ? "Saved. Press to remove" : "Save this story"} lead={n.saved ? "bookmarkOn" : "bookmark"} kind="ghost" onPress={() => void save()} />
       {n.questionIds.length > 0 && <Button label={`Practise ${n.questionIds.length} questions`} busy={busy} onPress={practise} />}
 
       {n.sources.length > 0 && (

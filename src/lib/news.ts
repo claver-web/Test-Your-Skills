@@ -233,6 +233,27 @@ export function freshFetch(scope: Scope, period: Period): string | null {
   return at && Date.now() - new Date(at).getTime() < 90 * 60_000 ? at : null;
 }
 
+/** Put a story's questions in the normal bank, under Current Affairs, and note them on the story. */
+function saveQuestions(item: NewsItem, mcqs: z.infer<typeof StoryOut>["mcqs"]): string[] {
+  const raw = mcqs.map((m) => ({
+    question: m.question,
+    options: m.options,
+    answer_index: m.answer_index,
+    answer_source: "solved" as const,
+    explanation: m.explanation,
+    subject: "Current Affairs",
+    topic: item.category,
+    difficulty: m.difficulty,
+    exam: "",
+    year: 0,
+    source_label: `Current affairs, ${item.date}`,
+  }));
+  const qs = normalizeExtracted(raw, {}, { source: "web", docId: null, sourceName: item.title, sourceUrl: item.sources[0]?.url ?? null }).map((q) => ({ ...q, newsId: item.id }));
+  const ids = addQuestions(qs).added.map((q) => q.id);
+  item.questionIds = [...item.questionIds, ...ids];
+  return ids;
+}
+
 export interface NewsResult {
   stories: number;
   questions: number;
@@ -382,22 +403,7 @@ export async function fetchNews(scope: Scope, period: Period, emit: (message: st
   // Save each story with its questions. The questions go into the normal bank, under Current Affairs.
   let questions = 0;
   for (const { item, mcqs } of items) {
-    const raw = mcqs.map((m) => ({
-      question: m.question,
-      options: m.options,
-      answer_index: m.answer_index,
-      answer_source: "solved" as const,
-      explanation: m.explanation,
-      subject: "Current Affairs",
-      topic: item.category,
-      difficulty: m.difficulty,
-      exam: "",
-      year: 0,
-      source_label: `Current affairs, ${item.date}`,
-    }));
-    const qs = normalizeExtracted(raw, {}, { source: "web", docId: null, sourceName: item.title, sourceUrl: item.sources[0]?.url ?? null }).map((q) => ({ ...q, newsId: item.id }));
-    const { added } = addQuestions(qs);
-    item.questionIds = added.map((q) => q.id);
+    const added = saveQuestions(item, mcqs);
     questions += added.length;
   }
   mutate((db) => {
@@ -405,4 +411,27 @@ export async function fetchNews(scope: Scope, period: Period, emit: (message: st
     db.newsFetched = { ...(db.newsFetched ?? {}), [`${scope}:${period}:${today}`]: now };
   });
   return { stories: items.length, questions, skipped };
+}
+
+const MoreOut = z.object({ stories: z.array(StoryOut.pick({ ref: true, mcqs: true })) });
+
+/** Write new questions about stories already saved. Returns the ids of the ones added. */
+export async function moreQuestions(stories: NewsItem[]): Promise<string[]> {
+  const texts = new Map(getDB().questions.filter((q) => q.newsId).map((q) => [q.id, q.text]));
+  const each = Math.max(1, Math.ceil(10 / stories.length));
+  const res = await generateStructured({
+    system: `You write multiple-choice questions for Indian government-exam students from news stories.
+Use ONLY facts in the story you are given, never facts from memory. For each story return its ref and its mcqs. Every question has exactly four options and one correct answer, answer_index is 0-based, with a one or two sentence explanation and a mix of difficulties. Do not put the answer in the question, and do not repeat or reword a question the story already has.`,
+    prompt: `Write ${each} new questions for each story.\n\n${stories
+      .map((n, i) => `### ${i + 1} | ${n.date} | ${n.title}\n${n.body}\nFacts: ${n.points.join(" ")}\nQuestions it already has:\n${n.questionIds.map((id) => texts.get(id)).filter(Boolean).map((t) => `- ${t}`).join("\n") || "- none"}`)
+      .join("\n\n")}`,
+    schema: MoreOut,
+    maxTokens: 16000,
+  });
+  const made: string[] = [];
+  for (const s of res.data?.stories ?? []) {
+    const n = stories[s.ref - 1];
+    if (n) made.push(...saveQuestions(n, s.mcqs.slice(0, each)));
+  }
+  return made;
 }
