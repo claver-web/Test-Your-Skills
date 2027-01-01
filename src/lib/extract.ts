@@ -26,6 +26,9 @@ export interface ExtractResult {
   warnings: string[];
 }
 
+/** Signs that the AI was not sure of an answer it worked out. Such a question could mark a right answer wrong. */
+const UNSURE = /\bwait\b[,:. ]|\blet'?s (re-?)?(check|verify|evaluate|calculate|read)|re-?(evaluat|calculat|verify)|poorly transcribed|none of the (given )?options/i;
+
 const SYSTEM = `You are a senior question-bank editor for Indian government competitive exams (UPSC, SSC, RRB/Railway, IBPS/SBI Banking, State PSC, Defence).
 Your job: extract every multiple-choice question from the supplied study material and classify it precisely.
 
@@ -37,6 +40,8 @@ Rules:
 - Keep statement-based, assertion-reason, "which of the above is correct" and matching-type questions COMPLETE: include the numbered statements/lists inside the question text, using line breaks.
 - Skip anything that is not a multiple-choice question, any question that depends on a figure or image you cannot see, and any question that is cut off or incomplete at the edge of the text.
 - answer_index is 0-based. If the document gives the answer (inline, or in an answer-key section), use it and set answer_source to "document". Otherwise solve the question carefully yourself and set answer_source to "solved". If you cannot determine a reliable answer, skip the question.
+- For a question you solve: work out the result first, then set answer_index to the option that equals it, and check that the explanation ends in that same option. If no option equals your result, skip the question. Never write doubts, second thoughts or remarks about the source in an explanation.
+- Keep root signs (√2), powers (x², x⁴), fractions (3 7/11) and ₹ exactly. They are often lost in PDF text ("20 2" for 20√2, "x3" for x³), so put them back when the working shows what they were.
 - explanation: reuse the document's explanation if present, otherwise write a clear 1-3 sentence explanation of why the answer is right (and, where useful, why a tempting option is wrong).
 - subject must be one of the allowed values. topic is a specific syllabus topic in 1-4 words, Title Case, used consistently (e.g. "Fundamental Rights", "Percentage", "Mughal Empire", "Synonyms").
 - difficulty: "basic" = direct recall, "intermediate" = needs understanding or a short calculation, "advanced" = multi-statement, multi-step or tricky.
@@ -331,6 +336,7 @@ export function normalizeExtracted(
     const text = r.question.trim();
     if (!text || options.length < 2 || options.length > 6) return;
     if (blankMissing(text)) return;
+    if (r.answer_source !== "document" && UNSURE.test(r.explanation)) return;
     if (!Number.isInteger(r.answer_index) || r.answer_index < 0 || r.answer_index >= options.length) return;
     const subject = (SUBJECTS as readonly string[]).includes(r.subject) ? r.subject : hints.subject && (SUBJECTS as readonly string[]).includes(hints.subject) ? hints.subject : "Other";
     const year = r.year >= 1980 && r.year <= currentYear + 1 ? r.year : hints.year && hints.year >= 1980 ? hints.year : null;

@@ -28,12 +28,23 @@ const MIN_QUESTIONS = 10;
 type Candidate = Question & { examId?: string; official?: boolean };
 const OFFICIAL = "official:";
 
+/** What we worked out about each question. Bank questions stay in memory between requests, so this is done once for each. */
+const known = new WeakMap<Question, { alone: boolean; examId?: string }>();
+function about(q: Question) {
+  let k = known.get(q);
+  if (!k) known.set(q, (k = { alone: standsAlone(q), examId: q.year ? readLabel(q.sourceName)?.examId : undefined }));
+  return k;
+}
+
 /** The shared bank's questions, and the official papers shipped with the app (src/data). */
 function candidates(): Candidate[] {
   const bank = visibleQuestions(getDB())
-    .filter(standsAlone)
-    .map((q): Candidate => ({ ...q, examId: q.year ? readLabel(q.sourceName)?.examId : undefined }));
-  const official = OFFICIAL_QUESTIONS.map((r): Candidate => ({
+    .filter((q) => about(q).alone)
+    .map((q): Candidate => ({ ...q, examId: about(q).examId }));
+  return [...officialQuestions, ...bank];
+}
+
+const officialQuestions = OFFICIAL_QUESTIONS.map((r): Candidate => ({
     id: OFFICIAL + r.id,
     hash: "",
     createdAt: "",
@@ -54,8 +65,6 @@ function candidates(): Candidate[] {
     examId: r.exam_id,
     official: true,
   }));
-  return [...official, ...bank];
-}
 
 /** Lower is better. 0: asked in this very exam. 1: the same board. 2: another board's paper. 3: other questions. */
 const rank = (q: Candidate, exam: Exam) => (q.examId === exam.id ? 0 : q.exam === exam.board && q.year ? 1 : q.year ? 2 : 3);
@@ -80,14 +89,13 @@ function fill(section: Section, count: number, pool: Map<string, Candidate[]>): 
 }
 
 function pools(exam: Exam, all: Candidate[], random: boolean): Map<string, Candidate[]> {
-  const m = new Map<string, Candidate[]>();
+  const m = new Map<string, Candidate[][]>();
   for (const q of random ? shuffle(all) : all) {
-    const pile = m.get(q.subject);
-    if (pile) pile.push(q);
-    else m.set(q.subject, [q]);
+    let piles = m.get(q.subject);
+    if (!piles) m.set(q.subject, (piles = [[], [], [], []]));
+    piles[rank(q, exam)].push(q);
   }
-  for (const pile of m.values()) pile.sort((a, b) => rank(a, exam) - rank(b, exam));
-  return m;
+  return new Map([...m].map(([subject, piles]) => [subject, piles.flat()]));
 }
 
 export interface SectionReady extends Section {

@@ -14,6 +14,8 @@ const nextConfig: NextConfig = {
         { key: "Strict-Transport-Security", value: "max-age=31536000" },
       ],
     },
+    // Pictures keep their name when they stay the same, so browsers may keep them. Give a changed picture a new name.
+    { source: "/art/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=31536000" }] },
   ],
   // Pull in only the parts of these libraries that are used.
   experimental: { optimizePackageImports: ["react-markdown", "remark-gfm"] },

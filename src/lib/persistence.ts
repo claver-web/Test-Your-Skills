@@ -27,6 +27,13 @@ const stateConflict = () => new Error("Data changed during this request. Reload 
 const isUniqueConstraint = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
 
+/** What is stored for one account, with the state everyone shares. */
+export const readState = (userId: string) => {
+  const prisma = requireDatabase();
+  return Promise.all([prisma.userQuizState.findUnique({ where: { userId } }), prisma.appState.findMany({ where: { key: { in: [...STATE_KEYS, CATALOG_KEY] } } })]);
+};
+export type SavedState = Awaited<ReturnType<typeof readState>>;
+
 /** Past this many questions, looking them up one by one is no quicker than loading the bank. */
 const QUICK_LIMIT = 4000;
 
@@ -41,12 +48,8 @@ function neededIds(db: Partial<DB>, own: Set<string>): string[] {
  * Get a signed-in user's data ready. `quick` is for pages that only show figures: a server that has just started then
  * answers without reading the whole question bank first, and reads it straight afterwards for the next page.
  */
-export async function initializePersistence(userId: string, { quick = false } = {}): Promise<void> {
-  const prisma = requireDatabase();
-  const [userState, globalStates] = await Promise.all([
-    prisma.userQuizState.findUnique({ where: { userId } }),
-    prisma.appState.findMany({ where: { key: { in: [...STATE_KEYS, CATALOG_KEY] } } }),
-  ]);
+export async function initializePersistence(userId: string, { quick = false, state }: { quick?: boolean; state?: SavedState } = {}): Promise<void> {
+  const [userState, globalStates] = state ?? (await readState(userId));
   const bankRevision = globalStates.find((s) => s.key === CATALOG_KEY)?.revision ?? 0;
   const { hydrateUserDB } = await import("./db");
   const saved = userState?.data as DB | undefined;

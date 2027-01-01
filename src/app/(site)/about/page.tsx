@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ContactForm } from "@/components/contact-form";
 import { BOARD_ICON, Icon, type IconName } from "@/components/icon";
-import { MyHeader } from "@/components/my-header";
+import { PublicHeader } from "@/components/public-header";
 import { SiteFooter } from "@/components/site-header";
 import { Hero, SectionTitle, StatStrip, heroButton } from "@/components/site-sections";
 import { cx } from "@/components/ui";
@@ -9,6 +9,8 @@ import { BRAND_NAME } from "@/lib/brand";
 import { BOARDS, EXAMS } from "@/lib/exams";
 import { questionCount } from "@/lib/figures";
 
+/** Made again at most once an hour, for the question count. */
+export const revalidate = 3600;
 export const metadata = { title: "About", description: `What ${BRAND_NAME} is, the exams it covers, and how to write to us.` };
 
 const PILLARS: { title: string; body: string; action: string; href: string; icon: IconName; look: string; ink: string }[] = [
@@ -20,7 +22,7 @@ const PILLARS: { title: string; body: string; action: string; href: string; icon
 export default async function About() {
   return (
     <div className="flex min-h-screen flex-col">
-      <MyHeader />
+      <PublicHeader />
       <main className="pb-14">
         <Hero art="about" badge="Made for India’s government exams" title={["Our Mission:", "Your Success"]} text="We help students prepare smarter, score higher and reach the government job they are working for, with free practice and clear feedback.">
           <Link href="/practice" prefetch={false} className={heroButton.primary}>

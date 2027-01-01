@@ -21,6 +21,22 @@ let loading: Promise<void> | null = null;
 const include = { subject: { select: { name: true } }, topic: { select: { name: true } } } satisfies Prisma.McqInclude;
 type Row = Prisma.McqGetPayload<{ include: typeof include }>;
 
+/** The whole bank, read in four parts at once. The parts meet end to end, so every id falls in exactly one. */
+async function everything(): Promise<Row[]> {
+  const { mcq, subject, topic } = requireDatabase();
+  const names = async () => {
+    const [s, t] = await Promise.all([subject.findMany(), topic.findMany({ select: { id: true, name: true } })]);
+    return { subjects: new Map(s.map((x) => [x.id, { name: x.name }])), topics: new Map(t.map((x) => [x.id, { name: x.name }])) };
+  };
+  const cuts = ["4", "8", "c"];
+  const parts = [...cuts, undefined].map((lt, i) => mcq.findMany({ where: { hidden: false, id: { ...(i ? { gte: cuts[i - 1] } : {}), ...(lt ? { lt } : {}) } } }));
+  const [first, ...rows] = await Promise.all([names(), ...parts]);
+  const all = rows.flat();
+  // A subject or topic added while we were reading is looked up again.
+  const { subjects, topics } = all.every((r) => first.subjects.has(r.subjectId) && first.topics.has(r.topicId)) ? first : await names();
+  return all.map((r) => ({ ...r, subject: subjects.get(r.subjectId)!, topic: topics.get(r.topicId)! }));
+}
+
 // Frozen because every request shares these objects.
 const toQuestion = (r: Row): Question =>
   Object.freeze({
@@ -46,6 +62,16 @@ const toQuestion = (r: Row): Question =>
 
 async function refresh(revision: number): Promise<void> {
   const { mcq } = requireDatabase();
+  if (cache.revision < 0) {
+    for (const r of await everything()) {
+      cache.byId.set(r.id, toQuestion(r));
+      if (r.updatedAt > cache.since) cache.since = r.updatedAt;
+    }
+    // The same order on every server.
+    cache.list = [...cache.byId.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
+    cache.revision = revision;
+    return;
+  }
   const from = new Date(cache.since.getTime() - OVERLAP_MS);
   let newest = cache.since;
   for (let after: string | undefined; ; ) {
